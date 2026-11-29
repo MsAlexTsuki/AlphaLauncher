@@ -830,9 +830,9 @@ function renderProducts() {
       ? (isEquipped ? '<span class="card-status equipped">Equipped</span>' : '<span class="card-status">In collection</span>')
       : '<span class="card-status">Preview item</span>';
     const artwork = item.id === "bow-emote"
-      ? '<div class="emote-card-model bow-card-model" role="img" aria-label="Minecraft character performing a respectful bow"><span class="bow-card-upper"><span class="emote-card-head"></span><span class="emote-card-body"></span><span class="emote-card-arm-left"></span><span class="emote-card-arm-right"></span></span><span class="emote-card-leg-left"></span><span class="emote-card-leg-right"></span></div>'
+      ? '<span class="product-glyph emote-card-label">BOW</span>'
       : item.id === "wave-emote"
-        ? '<div class="emote-card-model wave-card-model" role="img" aria-label="MsAlexTsuki Minecraft character performing the Wave Emote"><span class="wave-card-upper"><span class="emote-card-head"></span><span class="emote-card-body"></span><span class="emote-card-arm-left"></span><span class="emote-card-arm-right"></span></span><span class="emote-card-leg-left"></span><span class="emote-card-leg-right"></span></div>'
+        ? '<span class="product-glyph emote-card-label">WAVE</span>'
       : item.id === "spark-effect"
         ? '<div class="spark-card-scene" role="img" aria-label="Minecraft character walking away with a golden spark trail following directly behind"><span class="spark-card-trail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="emote-card-model spark-card-model"><span class="emote-card-head"></span><span class="emote-card-body"></span><span class="emote-card-arm-left"></span><span class="emote-card-arm-right"></span><span class="emote-card-leg-left"></span><span class="emote-card-leg-right"></span></span></div>'
         : item.id === "alpha-tag"
