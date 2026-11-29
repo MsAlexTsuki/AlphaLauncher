@@ -992,143 +992,18 @@ renderProducts();
 
 
 
-// Shared 3D Minecraft player renderer for all cosmetic detail previews.
-const playerPreview = document.getElementById("modal-art");
-const playerCanvas = document.getElementById("player-preview-canvas");
-let skinViewer = null;
-let skinview3d = null;
-let viewerReady = null;
-let activePreviewItem = null;
-const PLAYER_SKIN_URL = "https://api.mcskin.me/skin/MsAlexTsuki";
-const SKINVIEW3D_MODULE_URL = "https://cdn.jsdelivr.net/npm/skinview3d@3.4.2/+esm";
-
-function createCapeTexture(kind) {
-  const cape = document.createElement("canvas");
-  cape.width = 64;
-  cape.height = 32;
-  const ctx = cape.getContext("2d");
-  const ember = kind === "ember-cape";
-  const gradient = ctx.createLinearGradient(0, 0, 64, 32);
-  gradient.addColorStop(0, ember ? "#ffe0a0" : "#fff0b0");
-  gradient.addColorStop(0.48, ember ? "#d85a2c" : "#d7a43c");
-  gradient.addColorStop(1, ember ? "#54211c" : "#6d4a19");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 32);
-  ctx.globalAlpha = 0.25;
-  ctx.fillStyle = ember ? "#ffb05b" : "#fff0b0";
-  for (let x = 0; x < 64; x += 8) ctx.fillRect(x, 0, 2, 32);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = ember ? "#61251e" : "#755019";
-  ctx.fillRect(24, 8, 16, 16);
-  ctx.fillStyle = ember ? "#ffc078" : "#ffe7a0";
-  ctx.fillRect(28, 12, 8, 8);
-  ctx.fillStyle = ember ? "#9d3e25" : "#a87927";
-  ctx.fillRect(30, 14, 4, 4);
-  return cape;
-}
-
-function setPreviewPose(item) {
-  if (!skinViewer || !skinview3d) return;
-  skinViewer.animation = null;
-  const player = skinViewer.playerObject;
-  player.rotation.set(0, 0, 0);
-  player.position.set(0, 0, 0);
-  for (const part of [player.skin.head, player.skin.body, player.skin.leftArm, player.skin.rightArm, player.skin.leftLeg, player.skin.rightLeg]) {
-    part.rotation.set(0, 0, 0);
-  }
-  player.cape.rotation.set(0.18, 0, 0);
-
-  if (item.id === "wave-emote") {
-    skinViewer.animation = new skinview3d.FunctionAnimation((model, elapsed) => {
-      const wave = Math.sin(elapsed * 7.2);
-      model.skin.rightArm.rotation.z = -1.18 + Math.sin(elapsed * 2.2) * 0.045;
-      model.skin.rightArm.rotation.x = -0.28 + wave * 0.30;
-      model.skin.head.rotation.y = Math.sin(elapsed * 1.1) * 0.07;
-      model.skin.body.rotation.y = Math.sin(elapsed * 1.1) * 0.025;
-    });
-  } else if (item.id === "bow-emote") {
-    skinViewer.animation = new skinview3d.FunctionAnimation((model, elapsed) => {
-      const phase = (elapsed % 2.6) / 2.6;
-      const dip = phase < 0.2 || phase > 0.82 ? 0 : Math.sin(((phase - 0.2) / 0.62) * Math.PI);
-      model.skin.body.rotation.x = dip * 0.48;
-      model.skin.head.rotation.x = dip * 0.18;
-      model.skin.leftArm.rotation.x = dip * 0.12;
-      model.skin.rightArm.rotation.x = dip * 0.12;
-    });
-  } else if (item.id === "spark-effect") {
-    skinViewer.animation = new skinview3d.IdleAnimation();
-  }
-  skinViewer.nameTag = item.category === "nametags"
-    ? new skinview3d.NameTagObject("MsAlexTsuki", { textStyle: "#ffc83d" })
-    : null;
-}
-
-async function ensurePlayerViewer() {
-  if (skinViewer) return skinViewer;
-  if (viewerReady) return viewerReady;
-  viewerReady = (async () => {
-    skinview3d = await import(SKINVIEW3D_MODULE_URL);
-    skinViewer = new skinview3d.SkinViewer({
-      canvas: playerCanvas,
-      width: Math.max(240, Math.round(playerCanvas.getBoundingClientRect().width) || 320),
-      height: Math.max(320, Math.round(playerCanvas.getBoundingClientRect().height) || 420),
-      model: "auto-detect",
-      fov: 42,
-      zoom: 0.78,
-      enableControls: true,
-      background: 0x171a20
-    });
-    skinViewer.controls.enablePan = false;
-    skinViewer.controls.enableZoom = false;
-    skinViewer.controls.enableDamping = true;
-    skinViewer.controls.rotateSpeed = 0.72;
-    skinViewer.globalLight.intensity = 2.7;
-    skinViewer.cameraLight.intensity = 0.45;
-    await skinViewer.loadSkin(PLAYER_SKIN_URL, { model: "auto-detect" });
-    const resize = () => {
-      if (!skinViewer) return;
-      const bounds = playerCanvas.getBoundingClientRect();
-      skinViewer.setSize(
-        Math.max(240, Math.round(bounds.width) || 320),
-        Math.max(320, Math.round(bounds.height) || 420)
-      );
-    };
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(playerCanvas);
-    else window.addEventListener("resize", resize);
-    resize();
-    return skinViewer;
-  })().catch((error) => {
-    console.error("Alpha Store 3D player preview failed to initialize:", error);
-    playerPreview.classList.add("preview-unavailable");
-    viewerReady = null;
-    throw error;
-  });
-  return viewerReady;
-}
-
+// The Store renderer is bundled locally by Vite; no runtime CDN import is required.
 async function updatePlayerPreview(item) {
-  activePreviewItem = item;
-  playerPreview.dataset.item = item.id;
+  const label = document.querySelector(".player-preview-label");
   try {
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const viewer = await ensurePlayerViewer();
-    if (activePreviewItem !== item) return;
-    if (item.category === "capes") await viewer.loadCape(createCapeTexture(item.id), { backEquipment: "cape" });
-    else await viewer.loadCape(null);
-    setPreviewPose(item);
-    viewer.controls.reset();
-    viewer.render();
+    if (!window.AlphaStoreRenderer) {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+    if (!window.AlphaStoreRenderer) throw new Error("Local 3D renderer module is unavailable.");
+    await window.AlphaStoreRenderer.show(item);
   } catch (error) {
     console.error("Alpha Store preview error:", error);
-    const label = document.querySelector(".player-preview-label");
-    label.textContent = "PREVIEW FAILED TO LOAD";
+    label.textContent = "3D PREVIEW UNAVAILABLE";
     label.title = error instanceof Error ? error.message : String(error);
   }
 }
-
-playerPreview.addEventListener("pointerdown", (event) => {
-  if (!modal.hidden && event.pointerType === "mouse" && event.button === 0) playerPreview.classList.add("is-dragging");
-});
-["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
-  playerPreview.addEventListener(eventName, () => playerPreview.classList.remove("is-dragging"));
-});
