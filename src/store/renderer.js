@@ -10,8 +10,8 @@ let viewer = null;
 let viewerPromise = null;
 let resizeObserver = null;
 let activeItem = null;
-let sparkParticles = [];
-let sparkParticleOwner = null;
+let sparkTrailLayers = [];
+let sparkTrailOwner = null;
 
 function makeFallbackSkin() {
   const skin = document.createElement("canvas");
@@ -169,58 +169,99 @@ async function createViewer() {
 }
 
 function createSparkTrail(player) {
-  const particles = Array.from({ length: 10 }, () => {
-    const geometry = new THREE.SphereGeometry(0.34, 12, 10);
+  const segments = 32;
+  const strands = [
+    { width: 0.78, color: 0xffa51f, opacity: 0.13, phase: 0, offset: 0 },
+    { width: 0.36, color: 0xffc247, opacity: 0.3, phase: 0.12, offset: 0 },
+    { width: 0.105, color: 0xfff0b5, opacity: 0.9, phase: 0.08, offset: 0 },
+    { width: 0.075, color: 0xffc247, opacity: 0.58, phase: 1.35, offset: -0.42 },
+    { width: 0.075, color: 0xffc247, opacity: 0.58, phase: -1.35, offset: 0.42 }
+  ];
+
+  return strands.map((strand) => {
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array((segments + 1) * 2 * 3);
+    const indices = [];
+
+    for (let index = 0; index < segments; index += 1) {
+      const first = index * 2;
+      const next = first + 2;
+      indices.push(first, first + 1, next, first + 1, next + 1, next);
+    }
+
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+
     const material = new THREE.MeshBasicMaterial({
-      color: 0xffd36a,
+      color: strand.color,
       transparent: true,
-      opacity: 0,
+      opacity: strand.opacity,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
-    const particle = new THREE.Mesh(geometry, material);
-    particle.renderOrder = 3;
-    player.add(particle);
-    return particle;
-  });
+    const ribbon = new THREE.Mesh(geometry, material);
+    ribbon.frustumCulled = false;
+    ribbon.renderOrder = 2;
+    player.add(ribbon);
 
-  return particles;
+    return { geometry, material, ribbon, positions, segments, ...strand };
+  });
 }
 
-function animateSparkTrail(walking, particles) {
+function animateSparkTrail(walking, strands) {
   walking.addAnimation((model, progress) => {
-    particles.forEach((particle, index) => {
-      const phase = (progress * 0.9 + index / particles.length) % 1;
-      const drift = Math.sin(progress * 3.2 + index * 1.7);
-      particle.position.set(
-        drift * 1.05,
-        -14.3 + Math.sin(progress * 5.4 + index * 0.8) * 0.55,
-        -3.2 - phase * 10
-      );
-      const fade = 1 - phase;
-      particle.material.opacity = 0.78 * fade;
-      const size = 0.35 + fade * 0.55;
-      particle.scale.setScalar(size);
-    });
+    const gait = progress * 8;
+
+    for (const strand of strands) {
+      for (let index = 0; index <= strand.segments; index += 1) {
+        const along = index / strand.segments;
+        const fade = Math.pow(1 - along, 0.82);
+        const wave = gait * 0.58 + along * 7.2 + strand.phase;
+        const centerX =
+          strand.offset +
+          Math.sin(wave) * (0.16 + along * 0.48) +
+          Math.sin(wave * 0.63) * 0.12;
+        const centerY =
+          -7.1 +
+          Math.sin(gait * 0.72 + along * 8.4 + strand.phase) * (0.2 + along * 0.18) -
+          along * 0.35;
+        const centerZ = -1.7 - along * 8.2;
+        const width = strand.width * fade * (0.82 + Math.sin(wave * 1.4) * 0.18);
+        const sideX = Math.cos(wave * 0.35) * width;
+        const sideY = Math.sin(wave * 0.35) * width * 0.22;
+        const offset = index * 6;
+
+        strand.positions[offset] = centerX - sideX;
+        strand.positions[offset + 1] = centerY - sideY;
+        strand.positions[offset + 2] = centerZ;
+        strand.positions[offset + 3] = centerX + sideX;
+        strand.positions[offset + 4] = centerY + sideY;
+        strand.positions[offset + 5] = centerZ;
+      }
+
+      strand.geometry.attributes.position.needsUpdate = true;
+    }
   });
 }
 
-function clearSparkParticles() {
-  if (sparkParticleOwner) {
-    for (const particle of sparkParticles) {
-      sparkParticleOwner.remove(particle);
-      particle.geometry.dispose();
-      particle.material.dispose();
+function clearSparkTrail() {
+  if (sparkTrailOwner) {
+    for (const strand of sparkTrailLayers) {
+      sparkTrailOwner.remove(strand.ribbon);
+      strand.geometry.dispose();
+      strand.material.dispose();
     }
   }
-  sparkParticles = [];
-  sparkParticleOwner = null;
+  sparkTrailLayers = [];
+  sparkTrailOwner = null;
 }
 
 
 function applyPose(item) {
   if (!viewer) return;
-  clearSparkParticles();
+  clearSparkTrail();
   viewer.animation = null;
   const player = viewer.playerObject;
   player.rotation.set(0, 0, 0);
@@ -275,15 +316,14 @@ function applyPose(item) {
       }
     });
   } else if (item.id === "spark-effect") {
-    // Face away from the camera; particles are attached behind the player in 3D space.
-    player.rotation.y = Math.PI;
-
-    sparkParticleOwner = player;
-    sparkParticles = createSparkTrail(player);
+    // Keep the player facing the camera and place the trail behind them on the negative Z axis.
+    // The ribbons sit around the lower legs, not below the model.
+    sparkTrailOwner = player;
+    sparkTrailLayers = createSparkTrail(player);
 
     const walking = new skinview3d.WalkingAnimation();
     walking.headBobbing = false;
-    animateSparkTrail(walking, sparkParticles);
+    animateSparkTrail(walking, sparkTrailLayers);
     viewer.animation = walking;
   }
 }
