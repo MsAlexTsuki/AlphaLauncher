@@ -834,7 +834,7 @@ function renderProducts() {
       : item.id === "wave-emote"
         ? '<span class="product-glyph emote-card-label">WAVE</span>'
       : item.id === "spark-effect"
-        ? '<canvas class="spark-card-canvas" aria-label="3D Minecraft character walking with a golden spark trail behind"></canvas>'
+        ? '<span class="product-glyph">${item.glyph}</span>'
         : item.id === "alpha-tag"
         ? '<span class="nameplate-card-preview" role="img" aria-label="Alpha nameplate above player name"><span class="nameplate-card-badge">[Alpha]</span><span class="nameplate-card-name">MsAlexTsuki</span></span>'
         : `<span class="product-glyph">${item.glyph}</span>`;
@@ -853,7 +853,6 @@ function renderProducts() {
       </article>`;
   }).join("");
 
-  window.AlphaStoreRenderer?.renderCataloguePreviews();
 
   const noResults = visible.length === 0;
   emptyState.hidden = !noResults;
@@ -991,7 +990,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderProducts();
-window.addEventListener("alphastore-renderer-ready", () => window.AlphaStoreRenderer?.renderCataloguePreviews());
 
 // The Store renderer is bundled locally by Vite; no runtime CDN import is required.
 async function updatePlayerPreview(item) {
