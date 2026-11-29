@@ -193,13 +193,34 @@ function applyPose(item) {
   } else if (item.id === "bow-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
       const cycle = (progress % 2.8) / 2.8;
-      const dip = cycle < 0.18 || cycle > 0.82
-        ? 0
-        : Math.sin(((cycle - 0.18) / 0.64) * Math.PI);
-      model.skin.body.rotation.x = dip * 0.46;
-      model.skin.head.rotation.x = dip * 0.2;
-      model.skin.leftArm.rotation.x = dip * 0.1;
-      model.skin.rightArm.rotation.x = dip * 0.1;
+      const ease = (value) => value * value * (3 - 2 * value);
+      let bow = 0;
+
+      if (cycle < 0.2) {
+        bow = ease(cycle / 0.2);
+      } else if (cycle < 0.62) {
+        bow = 1;
+      } else if (cycle < 0.82) {
+        bow = 1 - ease((cycle - 0.62) / 0.2);
+      }
+
+      const angle = bow * 0.42;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      // The torso pivots at the waist. Keep the head and shoulder joints
+      // attached to the rotating torso instead of leaving them behind.
+      model.skin.body.rotation.x = angle;
+
+      model.skin.head.position.y = -6 + 6 * cos;
+      model.skin.head.position.z = 6 * sin;
+      model.skin.head.rotation.x = -angle * 0.12;
+
+      for (const arm of [model.skin.leftArm, model.skin.rightArm]) {
+        arm.position.y = -6 + 4 * cos;
+        arm.position.z = 4 * sin;
+        arm.rotation.x = angle;
+      }
     });
   } else if (item.id === "spark-effect") {
     viewer.animation = new skinview3d.IdleAnimation();
