@@ -171,16 +171,7 @@ function applyPose(item) {
   const player = viewer.playerObject;
   player.rotation.set(0, 0, 0);
   player.position.set(0, 0, 0);
-  for (const part of [
-    player.skin.head,
-    player.skin.body,
-    player.skin.leftArm,
-    player.skin.rightArm,
-    player.skin.leftLeg,
-    player.skin.rightLeg
-  ]) {
-    part.rotation.set(0, 0, 0);
-  }
+  player.skin.resetJoints();
 
   if (item.id === "wave-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
@@ -208,17 +199,22 @@ function applyPose(item) {
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
 
-      // The torso pivots at the waist. Keep the head and shoulder joints
-      // attached to the rotating torso instead of leaving them behind.
-      model.skin.body.rotation.x = angle;
+      // skinview3d places the torso pivot at its shoulders by default.
+      // Move the pivot to the waist so the torso stays attached to the legs.
+      const body = model.skin.body;
+      body.position.y = -12;
+      body.innerLayer.position.y = 6;
+      body.outerLayer.position.y = 6;
+      body.rotation.x = angle;
 
-      model.skin.head.position.y = -6 + 6 * cos;
-      model.skin.head.position.z = 6 * sin;
+      // Keep the head and shoulder joints attached to the rotating torso.
+      model.skin.head.position.y = -12 + 12 * cos;
+      model.skin.head.position.z = 12 * sin;
       model.skin.head.rotation.x = -angle * 0.12;
 
       for (const arm of [model.skin.leftArm, model.skin.rightArm]) {
-        arm.position.y = -6 + 4 * cos;
-        arm.position.z = 4 * sin;
+        arm.position.y = -12 + 10 * cos;
+        arm.position.z = 10 * sin;
         arm.rotation.x = angle;
       }
     });
