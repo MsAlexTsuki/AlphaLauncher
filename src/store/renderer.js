@@ -168,96 +168,139 @@ async function createViewer() {
   return viewerPromise;
 }
 
-function createSparkTrail(player) {
-  const segments = 32;
-  const strands = [
-    { width: 0.78, color: 0xffa51f, opacity: 0.13, phase: 0, offset: 0 },
-    { width: 0.36, color: 0xffc247, opacity: 0.3, phase: 0.12, offset: 0 },
-    { width: 0.105, color: 0xfff0b5, opacity: 0.9, phase: 0.08, offset: 0 },
-    { width: 0.075, color: 0xffc247, opacity: 0.58, phase: 1.35, offset: -0.42 },
-    { width: 0.075, color: 0xffc247, opacity: 0.58, phase: -1.35, offset: 0.42 }
-  ];
+function createSparkTexture() {
+  const textureCanvas = document.createElement("canvas");
+  textureCanvas.width = 64;
+  textureCanvas.height = 64;
+  const context = textureCanvas.getContext("2d");
 
-  return strands.map((strand) => {
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array((segments + 1) * 2 * 3);
-    const indices = [];
+  const glow = context.createRadialGradient(32, 32, 0, 32, 32, 31);
+  glow.addColorStop(0, "rgba(255, 250, 220, 1)");
+  glow.addColorStop(0.12, "rgba(255, 218, 112, 0.98)");
+  glow.addColorStop(0.34, "rgba(255, 174, 36, 0.62)");
+  glow.addColorStop(1, "rgba(255, 150, 20, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 64, 64);
 
-    for (let index = 0; index < segments; index += 1) {
-      const first = index * 2;
-      const next = first + 2;
-      indices.push(first, first + 1, next, first + 1, next + 1, next);
-    }
+  context.save();
+  context.translate(32, 32);
+  context.globalCompositeOperation = "lighter";
+  context.fillStyle = "rgba(255, 250, 220, 0.96)";
+  context.shadowColor = "rgba(255, 190, 55, 0.95)";
+  context.shadowBlur = 9;
+  context.beginPath();
+  context.moveTo(0, -23);
+  context.quadraticCurveTo(3, -4, 23, 0);
+  context.quadraticCurveTo(3, 4, 0, 23);
+  context.quadraticCurveTo(-3, 4, -23, 0);
+  context.quadraticCurveTo(-3, -4, 0, -23);
+  context.fill();
+  context.restore();
 
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-
-    const material = new THREE.MeshBasicMaterial({
-      color: strand.color,
-      transparent: true,
-      opacity: strand.opacity,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false
-    });
-    const ribbon = new THREE.Mesh(geometry, material);
-    ribbon.frustumCulled = false;
-    ribbon.renderOrder = 2;
-    player.add(ribbon);
-
-    return { geometry, material, ribbon, positions, segments, ...strand };
-  });
+  const texture = new THREE.CanvasTexture(textureCanvas);
+  texture.needsUpdate = true;
+  return texture;
 }
 
-function animateSparkTrail(walking, strands) {
+function createSparkTrail(player) {
+  const texture = createSparkTexture();
+  const particles = [];
+  const particleCount = 28;
+
+  for (let index = 0; index < particleCount; index += 1) {
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      color: 0xffd36a,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.visible = false;
+    sprite.renderOrder = 2;
+    player.add(sprite);
+    particles.push({
+      sprite,
+      material,
+      age: 1,
+      lifetime: 0,
+      originX: 0,
+      originY: 0,
+      driftX: 0,
+      driftY: 0,
+      size: 0,
+      depth: 0
+    });
+  }
+
+  return { player, texture, particles, nextParticle: 0, spawnTimer: 0, lastProgress: 0 };
+}
+
+function spawnSparkParticle(trail, gait) {
+  const particle = trail.particles[trail.nextParticle];
+  trail.nextParticle = (trail.nextParticle + 1) % trail.particles.length;
+
+  particle.age = 0;
+  particle.lifetime = 0.42 + Math.random() * 0.32;
+  particle.originX = Math.sin(gait * 0.5 + Math.random() * 1.4) * 0.42;
+  particle.originY = -10.5 + Math.random() * 1.8;
+  particle.driftX = (Math.random() - 0.5) * 0.9;
+  particle.driftY = 1.0 + Math.random() * 1.5;
+  particle.size = 0.34 + Math.random() * 0.46;
+  particle.depth = 1.8 + Math.random() * 0.8;
+
+  particle.sprite.position.set(particle.originX, particle.originY, -particle.depth);
+  particle.sprite.scale.setScalar(particle.size);
+  particle.sprite.visible = true;
+}
+
+function animateSparkTrail(walking, trail) {
   walking.addAnimation((model, progress) => {
+    const delta = Math.max(0, Math.min(0.1, progress - trail.lastProgress));
+    trail.lastProgress = progress;
+    trail.spawnTimer += delta;
+
     const gait = progress * 8;
+    while (trail.spawnTimer >= 0.055) {
+      trail.spawnTimer -= 0.055;
+      spawnSparkParticle(trail, gait);
+    }
 
-    for (const strand of strands) {
-      for (let index = 0; index <= strand.segments; index += 1) {
-        const along = index / strand.segments;
-        const fade = Math.pow(1 - along, 0.82);
-        const wave = gait * 0.58 + along * 7.2 + strand.phase;
-        const centerX =
-          strand.offset +
-          Math.sin(wave) * (0.16 + along * 0.48) +
-          Math.sin(wave * 0.63) * 0.12;
-        const centerY =
-          -7.1 +
-          Math.sin(gait * 0.72 + along * 8.4 + strand.phase) * (0.2 + along * 0.18) -
-          along * 0.35;
-        const centerZ = -1.7 - along * 8.2;
-        const width = strand.width * fade * (0.82 + Math.sin(wave * 1.4) * 0.18);
-        const sideX = Math.cos(wave * 0.35) * width;
-        const sideY = Math.sin(wave * 0.35) * width * 0.22;
-        const offset = index * 6;
+    for (const particle of trail.particles) {
+      if (particle.age >= particle.lifetime) continue;
 
-        strand.positions[offset] = centerX - sideX;
-        strand.positions[offset + 1] = centerY - sideY;
-        strand.positions[offset + 2] = centerZ;
-        strand.positions[offset + 3] = centerX + sideX;
-        strand.positions[offset + 4] = centerY + sideY;
-        strand.positions[offset + 5] = centerZ;
-      }
+      particle.age += delta;
+      const life = Math.min(1, particle.age / particle.lifetime);
+      const fadeIn = Math.min(1, particle.age / 0.07);
+      const fadeOut = Math.max(0, 1 - Math.pow(life, 1.7));
+      const fade = fadeIn * fadeOut;
+      const travel = life;
 
-      strand.geometry.attributes.position.needsUpdate = true;
+      particle.sprite.position.set(
+        particle.originX + particle.driftX * travel + Math.sin(gait + particle.age * 8) * 0.08,
+        particle.originY + particle.driftY * travel,
+        -(particle.depth + travel * 6.8)
+      );
+      particle.sprite.scale.setScalar(particle.size * (0.82 + life * 0.34));
+      particle.material.opacity = fade * 0.92;
+      if (life >= 1) particle.sprite.visible = false;
     }
   });
 }
 
 function clearSparkTrail() {
   if (sparkTrailOwner) {
-    for (const strand of sparkTrailLayers) {
-      sparkTrailOwner.remove(strand.ribbon);
-      strand.geometry.dispose();
-      strand.material.dispose();
+    for (const particle of sparkTrailLayers.particles) {
+      sparkTrailOwner.remove(particle.sprite);
+      particle.material.dispose();
     }
+    sparkTrailLayers.texture.dispose();
   }
   sparkTrailLayers = [];
   sparkTrailOwner = null;
 }
-
 
 function applyPose(item) {
   if (!viewer) return;
@@ -316,8 +359,7 @@ function applyPose(item) {
       }
     });
   } else if (item.id === "spark-effect") {
-    // Keep the player facing the camera and place the trail behind them on the negative Z axis.
-    // The ribbons sit around the lower legs, not below the model.
+    // Render the walking trail as textured particle sprites behind the player.
     sparkTrailOwner = player;
     sparkTrailLayers = createSparkTrail(player);
 
