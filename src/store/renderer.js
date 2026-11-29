@@ -175,25 +175,26 @@ function createSparkTexture() {
   const context = textureCanvas.getContext("2d");
 
   const glow = context.createRadialGradient(32, 32, 0, 32, 32, 31);
-  glow.addColorStop(0, "rgba(255, 250, 220, 1)");
-  glow.addColorStop(0.12, "rgba(255, 218, 112, 0.98)");
-  glow.addColorStop(0.34, "rgba(255, 174, 36, 0.62)");
-  glow.addColorStop(1, "rgba(255, 150, 20, 0)");
+  glow.addColorStop(0, "rgba(255, 255, 235, 1)");
+  glow.addColorStop(0.1, "rgba(255, 232, 150, 1)");
+  glow.addColorStop(0.28, "rgba(255, 190, 55, 0.92)");
+  glow.addColorStop(0.58, "rgba(255, 151, 20, 0.38)");
+  glow.addColorStop(1, "rgba(255, 130, 0, 0)");
   context.fillStyle = glow;
   context.fillRect(0, 0, 64, 64);
 
   context.save();
   context.translate(32, 32);
   context.globalCompositeOperation = "lighter";
-  context.fillStyle = "rgba(255, 250, 220, 0.96)";
-  context.shadowColor = "rgba(255, 190, 55, 0.95)";
-  context.shadowBlur = 9;
+  context.fillStyle = "rgba(255, 255, 225, 1)";
+  context.shadowColor = "rgba(255, 190, 45, 1)";
+  context.shadowBlur = 13;
   context.beginPath();
-  context.moveTo(0, -23);
-  context.quadraticCurveTo(3, -4, 23, 0);
-  context.quadraticCurveTo(3, 4, 0, 23);
-  context.quadraticCurveTo(-3, 4, -23, 0);
-  context.quadraticCurveTo(-3, -4, 0, -23);
+  context.moveTo(0, -25);
+  context.quadraticCurveTo(4, -5, 25, 0);
+  context.quadraticCurveTo(4, 5, 0, 25);
+  context.quadraticCurveTo(-4, 5, -25, 0);
+  context.quadraticCurveTo(-4, -5, 0, -25);
   context.fill();
   context.restore();
 
@@ -205,7 +206,7 @@ function createSparkTexture() {
 function createSparkTrail(player) {
   const texture = createSparkTexture();
   const particles = [];
-  const particleCount = 28;
+  const particleCount = 52;
 
   for (let index = 0; index < particleCount; index += 1) {
     const material = new THREE.SpriteMaterial({
@@ -219,7 +220,7 @@ function createSparkTrail(player) {
     });
     const sprite = new THREE.Sprite(material);
     sprite.visible = false;
-    sprite.renderOrder = 2;
+    sprite.renderOrder = 3;
     player.add(sprite);
     particles.push({
       sprite,
@@ -243,13 +244,14 @@ function spawnSparkParticle(trail, gait) {
   trail.nextParticle = (trail.nextParticle + 1) % trail.particles.length;
 
   particle.age = 0;
-  particle.lifetime = 0.42 + Math.random() * 0.32;
-  particle.originX = Math.sin(gait * 0.5 + Math.random() * 1.4) * 0.42;
-  particle.originY = -10.5 + Math.random() * 1.8;
-  particle.driftX = (Math.random() - 0.5) * 0.9;
-  particle.driftY = 1.0 + Math.random() * 1.5;
-  particle.size = 0.34 + Math.random() * 0.46;
-  particle.depth = 1.8 + Math.random() * 0.8;
+  particle.lifetime = 0.78 + Math.random() * 0.42;
+  particle.originX = (Math.random() - 0.5) * 1.35 + Math.sin(gait * 0.5) * 0.18;
+  // Keep the trail around the player's body height, not underneath the feet.
+  particle.originY = -1.5 + (Math.random() - 0.5) * 2.2;
+  particle.driftX = (Math.random() - 0.5) * 1.2;
+  particle.driftY = (Math.random() - 0.5) * 1.0;
+  particle.size = 0.9 + Math.random() * 0.85;
+  particle.depth = 1.5 + Math.random() * 1.2;
 
   particle.sprite.position.set(particle.originX, particle.originY, -particle.depth);
   particle.sprite.scale.setScalar(particle.size);
@@ -263,8 +265,8 @@ function animateSparkTrail(walking, trail) {
     trail.spawnTimer += delta;
 
     const gait = progress * 8;
-    while (trail.spawnTimer >= 0.055) {
-      trail.spawnTimer -= 0.055;
+    while (trail.spawnTimer >= 0.032) {
+      trail.spawnTimer -= 0.032;
       spawnSparkParticle(trail, gait);
     }
 
@@ -273,18 +275,18 @@ function animateSparkTrail(walking, trail) {
 
       particle.age += delta;
       const life = Math.min(1, particle.age / particle.lifetime);
-      const fadeIn = Math.min(1, particle.age / 0.07);
-      const fadeOut = Math.max(0, 1 - Math.pow(life, 1.7));
+      const fadeIn = Math.min(1, particle.age / 0.045);
+      const fadeOut = Math.max(0, 1 - Math.pow(life, 1.45));
       const fade = fadeIn * fadeOut;
       const travel = life;
 
       particle.sprite.position.set(
-        particle.originX + particle.driftX * travel + Math.sin(gait + particle.age * 8) * 0.08,
+        particle.originX + particle.driftX * travel + Math.sin(gait + particle.age * 5) * 0.12,
         particle.originY + particle.driftY * travel,
-        -(particle.depth + travel * 6.8)
+        -(particle.depth + travel * 15)
       );
-      particle.sprite.scale.setScalar(particle.size * (0.82 + life * 0.34));
-      particle.material.opacity = fade * 0.92;
+      particle.sprite.scale.setScalar(particle.size * (1.15 - life * 0.25));
+      particle.material.opacity = fade * 1;
       if (life >= 1) particle.sprite.visible = false;
     }
   });
