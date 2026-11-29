@@ -384,8 +384,12 @@ async function show(item) {
     instance.loadCape(null);
   }
 
-  applyPose(item);
+  // Reset the camera and orbit controls whenever a new preview is selected.
+  instance.controls.reset();
+  instance.resetCameraPose();
   instance.controls.update();
+
+  applyPose(item);
   instance.render();
   label.textContent =
     item.id === "wave-emote" ? "WAVE EMOTE PREVIEW" :
