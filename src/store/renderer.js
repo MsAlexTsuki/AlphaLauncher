@@ -246,8 +246,8 @@ function spawnSparkParticle(trail, gait) {
   particle.age = 0;
   particle.lifetime = 0.78 + Math.random() * 0.42;
   particle.originX = (Math.random() - 0.5) * 1.35 + Math.sin(gait * 0.5) * 0.18;
-  // Place the trail at ground level, directly below the player's feet.
-  particle.originY = -12 + (Math.random() - 0.5) * 0.6;
+  // The player model's feet end at Y=-16; spawn the trail below the soles.
+  particle.originY = -17.5 + (Math.random() - 0.5) * 0.3;
   particle.driftX = (Math.random() - 0.5) * 1.2;
   particle.driftY = (Math.random() - 0.5) * 1.0;
   particle.size = 0.9 + Math.random() * 0.85;
