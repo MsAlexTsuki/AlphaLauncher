@@ -14,6 +14,7 @@ let sparkParticles = [];
 let sparkParticleOwner = null;
 let catalogueSparkViewer = null;
 let catalogueSparkCanvas = null;
+let catalogueSparkParticles = [];
 
 function makeFallbackSkin() {
   const skin = document.createElement("canvas");
@@ -219,15 +220,32 @@ function clearSparkParticles() {
   sparkParticleOwner = null;
 }
 
-function renderCataloguePreviews() {
-  const cardCanvas = document.querySelector(".spark-card-canvas");
-  if (!cardCanvas || cardCanvas === catalogueSparkCanvas) return;
-
+function clearCatalogueSparkPreview() {
+  if (catalogueSparkCanvas?._sparkResizeObserver) {
+    catalogueSparkCanvas._sparkResizeObserver.disconnect();
+  }
+  for (const particle of catalogueSparkParticles) {
+    particle.parent?.remove(particle);
+    particle.geometry.dispose();
+    particle.material.dispose();
+  }
+  catalogueSparkParticles = [];
   if (catalogueSparkViewer) {
     catalogueSparkViewer.dispose();
     catalogueSparkViewer = null;
   }
+  catalogueSparkCanvas = null;
+}
 
+function renderCataloguePreviews() {
+  const cardCanvas = document.querySelector(".spark-card-canvas");
+  if (!cardCanvas) {
+    clearCatalogueSparkPreview();
+    return;
+  }
+  if (cardCanvas === catalogueSparkCanvas) return;
+
+  clearCatalogueSparkPreview();
   catalogueSparkCanvas = cardCanvas;
   const rect = cardCanvas.getBoundingClientRect();
   const width = Math.max(180, Math.round(rect.width) || 260);
@@ -249,6 +267,7 @@ function renderCataloguePreviews() {
   cardViewer.playerObject.rotation.y = Math.PI;
 
   const particles = createSparkTrail(cardViewer.playerObject);
+  catalogueSparkParticles = particles;
   const walking = new skinview3d.WalkingAnimation();
   walking.headBobbing = false;
   animateSparkTrail(walking, particles);
