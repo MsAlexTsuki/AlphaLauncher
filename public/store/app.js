@@ -997,7 +997,13 @@ async function updatePlayerPreview(item) {
   const label = document.querySelector(".player-preview-label");
   try {
     if (!window.AlphaStoreRenderer) {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise((resolve, reject) => {
+        const timeout = window.setTimeout(() => reject(new Error("Local 3D renderer module did not load.")), 8000);
+        window.addEventListener("alphastore-renderer-ready", () => {
+          window.clearTimeout(timeout);
+          resolve();
+        }, { once: true });
+      });
     }
     if (!window.AlphaStoreRenderer) throw new Error("Local 3D renderer module is unavailable.");
     await window.AlphaStoreRenderer.show(item);
