@@ -4,6 +4,7 @@ import { resetPreviewPose } from "./renderer/previews/reset.js";
 import { showWavePreview } from "./renderer/previews/wave.js";
 import { showBowPreview } from "./renderer/previews/bow.js";
 import { showGoldenSparkPreview } from "./renderer/previews/goldenSpark.js";
+import { EMBER_CAPE_TEXTURE_URL } from "./renderer/previews/emberCape.js";
 
 const canvas = document.getElementById("player-preview-canvas");
 const label = document.querySelector(".player-preview-label");
@@ -46,7 +47,10 @@ async function show(item) {
   if (activeItem !== item) return;
 
   if (item.category === "capes") {
-    instance.loadCape(makeCapeTexture(item.id), { backEquipment: "cape" });
+    const capeTexture = item.id === "ember-cape"
+      ? EMBER_CAPE_TEXTURE_URL
+      : makeCapeTexture(item.id);
+    instance.loadCape(capeTexture, { backEquipment: "cape" });
   } else {
     instance.loadCape(null);
   }
