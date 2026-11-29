@@ -312,8 +312,15 @@ function applyPose(item) {
   player.rotation.set(0, 0, 0);
   player.position.set(0, 0, 0);
   player.skin.resetJoints();
-  player.skin.body.innerLayer.position.y = 0;
-  player.skin.body.outerLayer.position.y = 0;
+
+  // Restore every joint position as well as its rotation. resetJoints()
+  // does not reset the head's Z position after the bow animation moves it.
+  player.skin.head.position.set(0, 0, 0);
+  player.skin.body.position.set(0, -6, 0);
+  player.skin.body.innerLayer.position.set(0, 0, 0);
+  player.skin.body.outerLayer.position.set(0, 0, 0);
+  player.skin.leftArm.position.set(5, -2, 0);
+  player.skin.rightArm.position.set(-5, -2, 0);
 
   if (item.id === "wave-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
