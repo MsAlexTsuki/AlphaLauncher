@@ -155,7 +155,7 @@ async function createViewer() {
     }
     resize();
 
-    void loadRemoteSkin(instance);
+    await loadRemoteSkin(instance);
     return instance;
   })().catch((error) => {
     viewerPromise = null;
@@ -219,7 +219,12 @@ function applyPose(item) {
       }
     });
   } else if (item.id === "spark-effect") {
-    viewer.animation = new skinview3d.IdleAnimation();
+    // Face away from the camera so the movement trail reads as following the player.
+    player.rotation.y = Math.PI;
+
+    const walking = new skinview3d.WalkingAnimation();
+    walking.headBobbing = false;
+    viewer.animation = walking;
   }
 }
 
