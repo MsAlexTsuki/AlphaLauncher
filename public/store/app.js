@@ -1070,9 +1070,8 @@ async function ensurePlayerViewer() {
     skinview3d = await import(SKINVIEW3D_MODULE_URL);
     skinViewer = new skinview3d.SkinViewer({
       canvas: playerCanvas,
-      width: Math.max(240, playerCanvas.clientWidth || 320),
-      height: Math.max(280, playerCanvas.clientHeight || 360),
-      skin: PLAYER_SKIN_URL,
+      width: Math.max(240, Math.round(playerCanvas.getBoundingClientRect().width) || 320),
+      height: Math.max(320, Math.round(playerCanvas.getBoundingClientRect().height) || 420),
       model: "auto-detect",
       fov: 42,
       zoom: 0.78,
@@ -1088,8 +1087,11 @@ async function ensurePlayerViewer() {
     await skinViewer.loadSkin(PLAYER_SKIN_URL, { model: "auto-detect" });
     const resize = () => {
       if (!skinViewer) return;
-      skinViewer.width = Math.max(240, playerCanvas.clientWidth || 320);
-      skinViewer.height = Math.max(280, playerCanvas.clientHeight || 360);
+      const bounds = playerCanvas.getBoundingClientRect();
+      skinViewer.setSize(
+        Math.max(240, Math.round(bounds.width) || 320),
+        Math.max(320, Math.round(bounds.height) || 420)
+      );
     };
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(playerCanvas);
     else window.addEventListener("resize", resize);
@@ -1108,6 +1110,7 @@ async function updatePlayerPreview(item) {
   activePreviewItem = item;
   playerPreview.dataset.item = item.id;
   try {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const viewer = await ensurePlayerViewer();
     if (activePreviewItem !== item) return;
     if (item.category === "capes") await viewer.loadCape(createCapeTexture(item.id), { backEquipment: "cape" });
@@ -1115,8 +1118,11 @@ async function updatePlayerPreview(item) {
     setPreviewPose(item);
     viewer.controls.reset();
     viewer.render();
-  } catch {
-    document.querySelector(".player-preview-label").textContent = "3D PREVIEW UNAVAILABLE";
+  } catch (error) {
+    console.error("Alpha Store preview error:", error);
+    const label = document.querySelector(".player-preview-label");
+    label.textContent = "PREVIEW FAILED TO LOAD";
+    label.title = error instanceof Error ? error.message : String(error);
   }
 }
 
