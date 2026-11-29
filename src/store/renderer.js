@@ -172,6 +172,8 @@ function applyPose(item) {
   player.rotation.set(0, 0, 0);
   player.position.set(0, 0, 0);
   player.skin.resetJoints();
+  player.skin.body.innerLayer.position.y = 0;
+  player.skin.body.outerLayer.position.y = 0;
 
   if (item.id === "wave-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
