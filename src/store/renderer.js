@@ -1,4 +1,5 @@
 import * as skinview3d from "skinview3d";
+import * as THREE from "three";
 
 const canvas = document.getElementById("player-preview-canvas");
 const preview = document.getElementById("modal-art");
@@ -11,6 +12,8 @@ let resizeObserver = null;
 let activeItem = null;
 let sparkParticles = [];
 let sparkParticleOwner = null;
+let catalogueSparkViewer = null;
+let catalogueSparkCanvas = null;
 
 function makeFallbackSkin() {
   const skin = document.createElement("canvas");
@@ -167,6 +170,43 @@ async function createViewer() {
   return viewerPromise;
 }
 
+function createSparkTrail(player) {
+  const particles = Array.from({ length: 10 }, () => {
+    const geometry = new THREE.SphereGeometry(0.34, 12, 10);
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffd36a,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const particle = new THREE.Mesh(geometry, material);
+    particle.renderOrder = 3;
+    player.add(particle);
+    return particle;
+  });
+
+  return particles;
+}
+
+function animateSparkTrail(walking, particles) {
+  walking.addAnimation((model, progress) => {
+    particles.forEach((particle, index) => {
+      const phase = (progress * 0.9 + index / particles.length) % 1;
+      const drift = Math.sin(progress * 3.2 + index * 1.7);
+      particle.position.set(
+        drift * 1.05,
+        -14.3 + Math.sin(progress * 5.4 + index * 0.8) * 0.55,
+        -3.2 - phase * 10
+      );
+      const fade = 1 - phase;
+      particle.material.opacity = 0.78 * fade;
+      const size = 0.35 + fade * 0.55;
+      particle.scale.setScalar(size);
+    });
+  });
+}
+
 function clearSparkParticles() {
   if (sparkParticleOwner) {
     for (const particle of sparkParticles) {
@@ -177,6 +217,56 @@ function clearSparkParticles() {
   }
   sparkParticles = [];
   sparkParticleOwner = null;
+}
+
+function renderCataloguePreviews() {
+  const cardCanvas = document.querySelector(".spark-card-canvas");
+  if (!cardCanvas || cardCanvas === catalogueSparkCanvas) return;
+
+  if (catalogueSparkViewer) {
+    catalogueSparkViewer.dispose();
+    catalogueSparkViewer = null;
+  }
+
+  catalogueSparkCanvas = cardCanvas;
+  const rect = cardCanvas.getBoundingClientRect();
+  const width = Math.max(180, Math.round(rect.width) || 260);
+  const height = Math.max(110, Math.round(rect.height) || 145);
+  const cardViewer = new skinview3d.SkinViewer({
+    canvas: cardCanvas,
+    width,
+    height,
+    fov: 34,
+    zoom: 0.62,
+    background: null
+  });
+
+  cardViewer.controls.enablePan = false;
+  cardViewer.controls.enableZoom = false;
+  cardViewer.globalLight.intensity = 2.2;
+  cardViewer.cameraLight.intensity = 0.5;
+  cardViewer.loadSkin(makeFallbackSkin(), { model: "default" });
+  cardViewer.playerObject.rotation.y = Math.PI;
+
+  const particles = createSparkTrail(cardViewer.playerObject);
+  const walking = new skinview3d.WalkingAnimation();
+  walking.headBobbing = false;
+  animateSparkTrail(walking, particles);
+  cardViewer.animation = walking;
+  catalogueSparkViewer = cardViewer;
+
+  loadRemoteSkin(cardViewer);
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(() => {
+      if (catalogueSparkViewer !== cardViewer || !cardCanvas.isConnected) return;
+      const bounds = cardCanvas.getBoundingClientRect();
+      if (bounds.width > 0 && bounds.height > 0) {
+        cardViewer.setSize(Math.round(bounds.width), Math.round(bounds.height));
+      }
+    });
+    observer.observe(cardCanvas);
+    cardCanvas._sparkResizeObserver = observer;
+  }
 }
 
 function applyPose(item) {
@@ -240,36 +330,11 @@ function applyPose(item) {
     player.rotation.y = Math.PI;
 
     sparkParticleOwner = player;
-    sparkParticles = Array.from({ length: 8 }, () => {
-      const particle = player.skin.head.innerLayer.clone();
-      particle.geometry = particle.geometry.clone();
-      particle.material = particle.material.clone();
-      particle.material.color.set(0xffd36a);
-      particle.material.emissive.set(0xffa500);
-      particle.material.emissiveIntensity = 1.25;
-      particle.material.transparent = true;
-      particle.material.opacity = 0;
-      particle.material.depthWrite = false;
-      particle.renderOrder = 2;
-      particle.scale.setScalar(0.12);
-      player.add(particle);
-      return particle;
-    });
+    sparkParticles = createSparkTrail(player);
 
     const walking = new skinview3d.WalkingAnimation();
     walking.headBobbing = false;
-    walking.addAnimation((model, progress) => {
-      sparkParticles.forEach((particle, index) => {
-        const phase = (progress * 1.1 + index / sparkParticles.length) % 1;
-        particle.position.set(
-          Math.sin(progress * 2.7 + index * 1.1) * 0.9,
-          -15.4 + Math.sin(progress * 5 + index) * 0.45,
-          -4 - phase * 11
-        );
-        particle.material.opacity = 0.9 * (1 - phase);
-        particle.scale.setScalar(0.06 + (1 - phase) * 0.12);
-      });
-    });
+    animateSparkTrail(walking, sparkParticles);
     viewer.animation = walking;
   }
 }
@@ -296,5 +361,5 @@ async function show(item) {
     item.category === "nametags" ? "NAMEPLATE PREVIEW" : "PLAYER PREVIEW";
 }
 
-window.AlphaStoreRenderer = { show };
+window.AlphaStoreRenderer = { show, renderCataloguePreviews };
 window.dispatchEvent(new Event("alphastore-renderer-ready"));
