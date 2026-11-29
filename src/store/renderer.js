@@ -9,6 +9,8 @@ let viewer = null;
 let viewerPromise = null;
 let resizeObserver = null;
 let activeItem = null;
+let sparkParticles = [];
+let sparkParticleOwner = null;
 
 function makeFallbackSkin() {
   const skin = document.createElement("canvas");
@@ -165,8 +167,21 @@ async function createViewer() {
   return viewerPromise;
 }
 
+function clearSparkParticles() {
+  if (sparkParticleOwner) {
+    for (const particle of sparkParticles) {
+      sparkParticleOwner.remove(particle);
+      particle.geometry.dispose();
+      particle.material.dispose();
+    }
+  }
+  sparkParticles = [];
+  sparkParticleOwner = null;
+}
+
 function applyPose(item) {
   if (!viewer) return;
+  clearSparkParticles();
   viewer.animation = null;
   const player = viewer.playerObject;
   player.rotation.set(0, 0, 0);
@@ -221,11 +236,40 @@ function applyPose(item) {
       }
     });
   } else if (item.id === "spark-effect") {
-    // Face away from the camera so the movement trail reads as following the player.
+    // Face away from the camera; particles are attached behind the player in 3D space.
     player.rotation.y = Math.PI;
+
+    sparkParticleOwner = player;
+    sparkParticles = Array.from({ length: 8 }, () => {
+      const particle = player.skin.head.innerLayer.clone();
+      particle.geometry = particle.geometry.clone();
+      particle.material = particle.material.clone();
+      particle.material.color.set(0xffd36a);
+      particle.material.emissive.set(0xffa500);
+      particle.material.emissiveIntensity = 1.25;
+      particle.material.transparent = true;
+      particle.material.opacity = 0;
+      particle.material.depthWrite = false;
+      particle.renderOrder = 2;
+      particle.scale.setScalar(0.12);
+      player.add(particle);
+      return particle;
+    });
 
     const walking = new skinview3d.WalkingAnimation();
     walking.headBobbing = false;
+    walking.addAnimation((model, progress) => {
+      sparkParticles.forEach((particle, index) => {
+        const phase = (progress * 1.1 + index / sparkParticles.length) % 1;
+        particle.position.set(
+          Math.sin(progress * 2.7 + index * 1.1) * 0.9,
+          -15.4 + Math.sin(progress * 5 + index) * 0.45,
+          -4 - phase * 11
+        );
+        particle.material.opacity = 0.9 * (1 - phase);
+        particle.scale.setScalar(0.06 + (1 - phase) * 0.12);
+      });
+    });
     viewer.animation = walking;
   }
 }
