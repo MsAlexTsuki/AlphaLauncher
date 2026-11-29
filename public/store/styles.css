@@ -311,28 +311,6 @@ footer{display:flex;justify-content:space-between;gap:15px;border-top:1px solid 
 .modal-art[data-item="alpha-tag"] .player-preview-label{bottom:18px;top:auto}
 
 
-/* Golden Spark: particles are anchored to the stage floor, not the rotating player model. */
-.modal-art[data-item="spark-effect"] .spark-trail{display:block}
-.spark-trail{display:none;position:absolute;left:50%;top:calc(50% + 112px);width:104px;height:112px;transform:translateX(-50%) rotateX(72deg);transform-origin:top center;pointer-events:none;z-index:3}
-.spark-trail span{--spark-drift:0px;position:absolute;left:50%;top:0;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff0b0;box-shadow:0 0 8px 3px #ffc83d;opacity:0;animation:alpha-spark-particle 900ms ease-out infinite}
-.spark-trail span:nth-child(2){--spark-drift:8px;left:61%;top:13px;width:4px;height:4px;animation-delay:110ms}
-.spark-trail span:nth-child(3){--spark-drift:-9px;left:39%;top:26px;width:5px;height:5px;animation-delay:220ms}
-.spark-trail span:nth-child(4){--spark-drift:11px;left:68%;top:39px;animation-delay:330ms}
-.spark-trail span:nth-child(5){--spark-drift:-6px;left:45%;top:52px;width:4px;height:4px;animation-delay:440ms}
-.spark-trail span:nth-child(6){--spark-drift:7px;left:59%;top:65px;width:5px;height:5px;animation-delay:550ms}
-.spark-trail span:nth-child(7){--spark-drift:-10px;left:34%;top:78px;width:4px;height:4px;animation-delay:660ms}
-.spark-trail span:nth-child(8){--spark-drift:5px;left:54%;top:91px;animation-delay:770ms}
-.modal-art[data-item="spark-effect"] .player-model{animation:alpha-spark-bob 520ms ease-in-out infinite}
-.modal-art[data-item="spark-effect"] .player-arm-left,.modal-art[data-item="spark-effect"] .player-arm-right{transform-origin:50% 0%;animation:alpha-spark-arm 520ms ease-in-out infinite}
-.modal-art[data-item="spark-effect"] .player-arm-right{animation-delay:-260ms}
-.modal-art[data-item="spark-effect"] .player-leg-left,.modal-art[data-item="spark-effect"] .player-leg-right{transform-origin:50% 0%;animation:alpha-spark-leg 520ms ease-in-out infinite}
-.modal-art[data-item="spark-effect"] .player-leg-left{animation-delay:-260ms}
-@keyframes alpha-spark-bob{0%,100%{translate:0 0}50%{translate:0 -4px}}
-@keyframes alpha-spark-arm{0%,100%{transform:rotateX(18deg)}50%{transform:rotateX(-18deg)}}
-@keyframes alpha-spark-leg{0%,100%{transform:rotateX(-16deg)}50%{transform:rotateX(16deg)}}
-@keyframes alpha-spark-particle{0%{opacity:0;transform:translate3d(0,0,0) scale(.35)}18%{opacity:1}72%{opacity:.8}100%{opacity:0;transform:translate3d(var(--spark-drift),22px,0) scale(1.2)}}
-@media(prefers-reduced-motion:reduce){.modal-art[data-item="spark-effect"] .player-model,.modal-art[data-item="spark-effect"] .player-arm-left,.modal-art[data-item="spark-effect"] .player-arm-right,.modal-art[data-item="spark-effect"] .player-leg-left,.modal-art[data-item="spark-effect"] .player-leg-right,.spark-trail span{animation:none}.spark-trail span{opacity:.75}}
-
 /* Golden Spark catalogue card: ground trail stays independent of the animated model. */
 .product-art[data-item="spark-effect"] .product-glyph{display:none}
 .spark-card-scene{position:absolute;inset:0;z-index:1;overflow:hidden}
