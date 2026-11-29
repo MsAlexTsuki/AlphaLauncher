@@ -834,7 +834,7 @@ function renderProducts() {
       : item.id === "wave-emote"
         ? '<span class="product-glyph emote-card-label">WAVE</span>'
       : item.id === "spark-effect"
-        ? '<div class="spark-card-scene" role="img" aria-label="Minecraft character walking away with a golden spark trail following directly behind"><span class="spark-card-trail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="emote-card-model spark-card-model"><span class="emote-card-head"></span><span class="emote-card-body"></span><span class="emote-card-arm-left"></span><span class="emote-card-arm-right"></span><span class="emote-card-leg-left"></span><span class="emote-card-leg-right"></span></span></div>'
+        ? '<canvas class="spark-card-canvas" aria-label="3D Minecraft character walking with a golden spark trail behind"></canvas>'
         : item.id === "alpha-tag"
         ? '<span class="nameplate-card-preview" role="img" aria-label="Alpha nameplate above player name"><span class="nameplate-card-badge">[Alpha]</span><span class="nameplate-card-name">MsAlexTsuki</span></span>'
         : `<span class="product-glyph">${item.glyph}</span>`;
@@ -852,6 +852,8 @@ function renderProducts() {
         </div>
       </article>`;
   }).join("");
+
+  window.AlphaStoreRenderer?.renderCataloguePreviews();
 
   const noResults = visible.length === 0;
   emptyState.hidden = !noResults;
@@ -989,8 +991,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderProducts();
-
-
+window.addEventListener("alphastore-renderer-ready", () => window.AlphaStoreRenderer?.renderCataloguePreviews());
 
 // The Store renderer is bundled locally by Vite; no runtime CDN import is required.
 async function updatePlayerPreview(item) {
