@@ -12,9 +12,6 @@ let resizeObserver = null;
 let activeItem = null;
 let sparkParticles = [];
 let sparkParticleOwner = null;
-let catalogueSparkViewer = null;
-let catalogueSparkCanvas = null;
-let catalogueSparkParticles = [];
 
 function makeFallbackSkin() {
   const skin = document.createElement("canvas");
@@ -220,73 +217,6 @@ function clearSparkParticles() {
   sparkParticleOwner = null;
 }
 
-function clearCatalogueSparkPreview() {
-  if (catalogueSparkCanvas?._sparkResizeObserver) {
-    catalogueSparkCanvas._sparkResizeObserver.disconnect();
-  }
-  for (const particle of catalogueSparkParticles) {
-    particle.parent?.remove(particle);
-    particle.geometry.dispose();
-    particle.material.dispose();
-  }
-  catalogueSparkParticles = [];
-  if (catalogueSparkViewer) {
-    catalogueSparkViewer.dispose();
-    catalogueSparkViewer = null;
-  }
-  catalogueSparkCanvas = null;
-}
-
-function renderCataloguePreviews() {
-  const cardCanvas = document.querySelector(".spark-card-canvas");
-  if (!cardCanvas) {
-    clearCatalogueSparkPreview();
-    return;
-  }
-  if (cardCanvas === catalogueSparkCanvas) return;
-
-  clearCatalogueSparkPreview();
-  catalogueSparkCanvas = cardCanvas;
-  const rect = cardCanvas.getBoundingClientRect();
-  const width = Math.max(180, Math.round(rect.width) || 260);
-  const height = Math.max(110, Math.round(rect.height) || 145);
-  const cardViewer = new skinview3d.SkinViewer({
-    canvas: cardCanvas,
-    width,
-    height,
-    fov: 34,
-    zoom: 0.62,
-    background: null
-  });
-
-  cardViewer.controls.enablePan = false;
-  cardViewer.controls.enableZoom = false;
-  cardViewer.globalLight.intensity = 2.2;
-  cardViewer.cameraLight.intensity = 0.5;
-  cardViewer.loadSkin(makeFallbackSkin(), { model: "default" });
-  cardViewer.playerObject.rotation.y = Math.PI;
-
-  const particles = createSparkTrail(cardViewer.playerObject);
-  catalogueSparkParticles = particles;
-  const walking = new skinview3d.WalkingAnimation();
-  walking.headBobbing = false;
-  animateSparkTrail(walking, particles);
-  cardViewer.animation = walking;
-  catalogueSparkViewer = cardViewer;
-
-  loadRemoteSkin(cardViewer);
-  if ("ResizeObserver" in window) {
-    const observer = new ResizeObserver(() => {
-      if (catalogueSparkViewer !== cardViewer || !cardCanvas.isConnected) return;
-      const bounds = cardCanvas.getBoundingClientRect();
-      if (bounds.width > 0 && bounds.height > 0) {
-        cardViewer.setSize(Math.round(bounds.width), Math.round(bounds.height));
-      }
-    });
-    observer.observe(cardCanvas);
-    cardCanvas._sparkResizeObserver = observer;
-  }
-}
 
 function applyPose(item) {
   if (!viewer) return;
@@ -380,5 +310,5 @@ async function show(item) {
     item.category === "nametags" ? "NAMEPLATE PREVIEW" : "PLAYER PREVIEW";
 }
 
-window.AlphaStoreRenderer = { show, renderCataloguePreviews };
+window.AlphaStoreRenderer = { show };
 window.dispatchEvent(new Event("alphastore-renderer-ready"));
