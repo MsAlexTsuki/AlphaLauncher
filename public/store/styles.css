@@ -526,3 +526,21 @@ footer{display:flex;justify-content:space-between;gap:15px;border-top:1px solid 
 .modal-art.is-dragging{cursor:grabbing}
 .modal-art .drag-hint,.modal-art .player-preview-label{z-index:2}
 @media(max-width:640px){#player-preview-canvas{min-height:250px}}
+
+
+/* Clean catalogue artwork for emotes; full character animation is shown in the 3D detail viewer. */
+.product-art[data-item="wave-emote"] .product-glyph.emote-card-label,
+.product-art[data-item="bow-emote"] .product-glyph.emote-card-label{
+  display:grid!important;
+  place-items:center;
+  width:104px;
+  height:104px;
+  border:1px solid #ffffff20;
+  border-radius:50%;
+  background:radial-gradient(circle,#263c4d,#151b23 72%);
+  color:#c7e7fa;
+  font:700 19px 'Space Grotesk';
+  letter-spacing:.12em;
+  clip-path:none;
+  text-shadow:0 0 24px #70bde655;
+}
