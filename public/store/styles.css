@@ -312,8 +312,7 @@ footer{display:flex;justify-content:space-between;gap:15px;border-top:1px solid 
 
 
 /* Golden Spark catalogue card: ground trail stays independent of the animated model. */
-.product-art[data-item="spark-effect"] .product-glyph{display:none}
-.spark-card-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.product-art[data-item="spark-effect"] .product-glyph{font-size:68px}
 
 /* Bow Emote: rotate the complete upper body forward from the waist so it stays joined to the legs. */
 .product-art[data-item="bow-emote"] .product-glyph{display:none}
