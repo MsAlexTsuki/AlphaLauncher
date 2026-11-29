@@ -834,7 +834,7 @@ function renderProducts() {
       : item.id === "wave-emote"
         ? '<span class="product-glyph emote-card-label">WAVE</span>'
       : item.id === "spark-effect"
-        ? '<span class="product-glyph">${item.glyph}</span>'
+        ? `<span class="product-glyph">${item.glyph}</span>`
         : item.id === "alpha-tag"
         ? '<span class="nameplate-card-preview" role="img" aria-label="Alpha nameplate above player name"><span class="nameplate-card-badge">[Alpha]</span><span class="nameplate-card-name">MsAlexTsuki</span></span>'
         : `<span class="product-glyph">${item.glyph}</span>`;
