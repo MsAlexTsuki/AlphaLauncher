@@ -184,11 +184,11 @@ function applyPose(item) {
 
   if (item.id === "wave-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
-      const wave = Math.sin(progress * 7.5);
-      model.skin.rightArm.rotation.z = -1.15;
-      model.skin.rightArm.rotation.x = -0.2 + wave * 0.38;
-      model.skin.head.rotation.y = Math.sin(progress * 1.1) * 0.06;
-      model.skin.body.rotation.y = Math.sin(progress * 1.1) * 0.025;
+      const wave = Math.sin(progress * 8.5);
+      model.skin.rightArm.rotation.z = -2.15 + wave * 0.32;
+      model.skin.rightArm.rotation.x = -0.15 + Math.sin(progress * 8.5 + 0.7) * 0.12;
+      model.skin.head.rotation.y = 0;
+      model.skin.body.rotation.y = 0;
     });
   } else if (item.id === "bow-emote") {
     viewer.animation = new skinview3d.FunctionAnimation((model, progress) => {
