@@ -1361,7 +1361,7 @@ console.error("Developer permission check failed:", errorMessage);
               onChangelog={() => {
                 setActiveChangelogTab("client");
                 setModal({
-                  title: "Changelog overzicht",
+                  title: "Changelog Overview",
                   body: "",
                   kind: "changelog",
                 });
