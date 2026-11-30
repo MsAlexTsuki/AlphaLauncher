@@ -6,6 +6,7 @@ import { showBowPreview } from "./renderer/previews/bow.js";
 import { showGoldenSparkPreview } from "./renderer/previews/goldenSpark.js";
 import { EMBER_CAPE_TEXTURE_URL } from "./renderer/previews/emberCape.js";
 
+const AURORA_CAPE_TEXTURE_URL = "/store/assets/aurora-cape-hd-1024x512.png";
 const canvas = document.getElementById("player-preview-canvas");
 const label = document.querySelector(".player-preview-label");
 const viewerManager = createViewerManager(canvas);
@@ -49,7 +50,9 @@ async function show(item) {
   if (item.category === "capes") {
     const capeTexture = item.id === "ember-cape"
       ? EMBER_CAPE_TEXTURE_URL
-      : makeCapeTexture(item.id);
+      : item.id === "aurora-cape"
+        ? AURORA_CAPE_TEXTURE_URL
+        : makeCapeTexture(item.id);
     instance.loadCape(capeTexture, { backEquipment: "cape" });
   } else {
     instance.loadCape(null);
