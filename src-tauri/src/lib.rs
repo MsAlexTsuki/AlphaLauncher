@@ -5029,7 +5029,6 @@ fn update_alphaclient_internal()
     -> Result<String, String>
 {
     let root = create_alpha_directories()?;
-    let manifest = fetch_alpha_client_manifest()?;
     let current_version = installed_alphaclient_version(&root)?;
     let internal_dir = alpha_client_internal_directory(&root);
     fs::create_dir_all(&internal_dir)
@@ -5064,6 +5063,7 @@ fn update_alphaclient_internal()
         }
     }
 
+    let manifest = fetch_alpha_client_manifest()?;
     let installed_jar_version = if client_destination.is_file() {
         alphastaffmod_version_from_jar(&client_destination)
     } else {
