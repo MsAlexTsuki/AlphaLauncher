@@ -73,6 +73,8 @@ const ALPHACLIENT_UPDATE_ZIP_NAME: &str = "alphaclient-update.jar";
 const ALPHACLIENT_GITHUB_RELEASE_URL: &str = "https://api.github.com/repos/MsAlexTsuki/AlphaClient/releases/tags/Release";
 const ALPHACLIENT_OFFICIAL_MOD_JAR_NAME: &str = "AlphaClient.jar";
 const ALPHACLIENT_BOOTSTRAP_JAR_NAME: &str = "AlphaBootstrap.jar";
+const ALPHACLIENT_BOOTSTRAP_RESOURCE_PATH: &str =
+    "META-INF/alphaclient/AlphaBootstrap.jar";
 const ALPHACLIENT_BOOTSTRAP_TWEAKER_CLASS: &str = "org.spongepowered.asm.launch.AlphasBootStrapTweaker";
 const ALPHACLIENT_COREMOD_CLASS: &str = "com.alpharip.staffmod.pvp.LegacyPvpCorePlugin";
 
@@ -208,10 +210,6 @@ struct AlphaClientReleaseManifest {
     version: String,
     download_url: String,
     sha256: String,
-    #[serde(default)]
-    bootstrap_download_url: String,
-    #[serde(default)]
-    bootstrap_sha256: String,
     #[serde(default)]
     changelog: String,
 }
@@ -2851,6 +2849,34 @@ fn jar_is_alphabootstrap(path: &Path) -> bool {
     archive.by_name(ALPHACLIENT_BOOTSTRAP_CLASS_ENTRY).is_ok()
 }
 
+fn extract_alphaclient_bootstrap(
+    client_jar_path: &Path,
+    bootstrap_destination: &Path
+) -> Result<(), String> {
+    let file = File::open(client_jar_path)
+        .map_err(|error| format!("Could not open the downloaded AlphaClient JAR: {}", error))?;
+    let mut archive = ZipArchive::new(file)
+        .map_err(|error| format!("The downloaded AlphaClient JAR is not a valid archive: {}", error))?;
+    let mut nested_bootstrap = archive.by_name(ALPHACLIENT_BOOTSTRAP_RESOURCE_PATH)
+        .map_err(|_| format!(
+            "This AlphaClient release does not contain its required internal {}. Publish a build that includes the AlphaClient bootstrap resource.",
+            ALPHACLIENT_BOOTSTRAP_JAR_NAME
+        ))?;
+    let mut output = File::create(bootstrap_destination)
+        .map_err(|error| format!("Could not create the internal AlphaClient bootstrap file: {}", error))?;
+    std::io::copy(&mut nested_bootstrap, &mut output)
+        .map_err(|error| format!("Could not extract the internal AlphaClient bootstrap: {}", error))?;
+    output.flush()
+        .map_err(|error| format!("Could not finish extracting the internal AlphaClient bootstrap: {}", error))?;
+
+    if !jar_is_alphabootstrap(bootstrap_destination) {
+        let _ = fs::remove_file(bootstrap_destination);
+        return Err("The embedded AlphaClient bootstrap is invalid.".to_string());
+    }
+
+    Ok(())
+}
+
 fn find_built_alphabootstrap_jar() -> Result<PathBuf, String> {
     if let Ok(value) = env::var(ALPHACLIENT_BOOTSTRAP_JAR_ENV) {
         let path = PathBuf::from(value.trim());
@@ -4824,43 +4850,10 @@ fn fetch_alpha_client_manifest()
         ));
     }
 
-    let bootstrap_asset = assets.iter()
-        .find(|asset| {
-            asset.get("name").and_then(Value::as_str)
-                == Some(ALPHACLIENT_BOOTSTRAP_JAR_NAME)
-        })
-        .ok_or_else(|| format!(
-            "The official AlphaClient Release is missing the required {} internal dependency.",
-            ALPHACLIENT_BOOTSTRAP_JAR_NAME
-        ))?;
-
-    let bootstrap_download_url = bootstrap_asset
-        .get("browser_download_url")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "The AlphaClient bootstrap release asset has no download URL.".to_string())?
-        .to_string();
-    let bootstrap_sha256 = bootstrap_asset
-        .get("digest")
-        .and_then(Value::as_str)
-        .and_then(|digest| digest.strip_prefix("sha256:"))
-        .unwrap_or("")
-        .to_ascii_lowercase();
-
-    if bootstrap_sha256.len() != 64
-        || !bootstrap_sha256.chars().all(|character| character.is_ascii_hexdigit())
-    {
-        return Err(
-            "The AlphaClient bootstrap release asset has no valid SHA-256 digest. Publish AlphaBootstrap.jar with a SHA-256 asset digest."
-                .to_string()
-        );
-    }
-
     Ok(AlphaClientReleaseManifest {
         version,
         download_url,
         sha256,
-        bootstrap_download_url,
-        bootstrap_sha256,
         changelog,
     })
 }
@@ -5086,15 +5079,6 @@ fn update_alphaclient_internal()
         ));
     }
 
-    if manifest.bootstrap_download_url.trim().is_empty()
-        || manifest.bootstrap_sha256.trim().len() != 64
-    {
-        return Err(
-            "The AlphaClient update manifest is missing the required bootstrap download URL or SHA-256 checksum."
-                .to_string()
-        );
-    }
-
     let downloads_dir = root.join("downloads");
     fs::create_dir_all(&downloads_dir)
         .map_err(|error| format!("Could not create AlphaClient downloads directory: {}", error))?;
@@ -5103,45 +5087,35 @@ fn update_alphaclient_internal()
     let client = http_client()?;
 
     download_file(&client, &manifest.download_url, &client_download)?;
-    download_file(&client, &manifest.bootstrap_download_url, &bootstrap_download)?;
 
     let expected_client_hash = manifest.sha256.trim().to_ascii_lowercase();
     if expected_client_hash.len() != 64
         || !expected_client_hash.chars().all(|character| character.is_ascii_hexdigit())
     {
         let _ = fs::remove_file(&client_download);
-        let _ = fs::remove_file(&bootstrap_download);
         return Err("AlphaClient release has an invalid SHA-256 checksum.".to_string());
     }
     let actual_client_hash = sha256_file(&client_download)?.to_ascii_lowercase();
-    let actual_bootstrap_hash = sha256_file(&bootstrap_download)?.to_ascii_lowercase();
-    let expected_bootstrap_hash = manifest.bootstrap_sha256.trim().to_ascii_lowercase();
 
     if actual_client_hash != expected_client_hash {
         let _ = fs::remove_file(&client_download);
-        let _ = fs::remove_file(&bootstrap_download);
         return Err(format!(
             "AlphaClient update checksum mismatch. Expected {}, got {}.",
             expected_client_hash, actual_client_hash
         ));
     }
-    if actual_bootstrap_hash != expected_bootstrap_hash {
-        let _ = fs::remove_file(&client_download);
-        let _ = fs::remove_file(&bootstrap_download);
-        return Err(format!(
-            "AlphaClient bootstrap checksum mismatch. Expected {}, got {}.",
-            expected_bootstrap_hash, actual_bootstrap_hash
-        ));
-    }
     if !jar_is_alphastaffmod(&client_download) {
         let _ = fs::remove_file(&client_download);
-        let _ = fs::remove_file(&bootstrap_download);
         return Err("The downloaded AlphaClient artifact is not a valid AlphaClient JAR.".to_string());
     }
-    if !jar_is_alphabootstrap(&bootstrap_download) {
+
+    if let Err(error) = extract_alphaclient_bootstrap(
+        &client_download,
+        &bootstrap_download
+    ) {
         let _ = fs::remove_file(&client_download);
         let _ = fs::remove_file(&bootstrap_download);
-        return Err("The downloaded AlphaClient bootstrap artifact is invalid.".to_string());
+        return Err(error);
     }
 
     replace_internal_artifacts(
