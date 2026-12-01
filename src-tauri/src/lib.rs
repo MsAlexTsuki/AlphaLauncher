@@ -2846,7 +2846,8 @@ fn jar_is_alphabootstrap(path: &Path) -> bool {
         Ok(archive) => archive,
         Err(_) => return false,
     };
-    archive.by_name(ALPHACLIENT_BOOTSTRAP_CLASS_ENTRY).is_ok()
+    let is_bootstrap = archive.by_name(ALPHACLIENT_BOOTSTRAP_CLASS_ENTRY).is_ok();
+    is_bootstrap
 }
 
 fn extract_alphaclient_bootstrap(
