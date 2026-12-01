@@ -72,6 +72,9 @@ const ALPHACLIENT_VERSION_FILE: &str = "alpha-client-version.json";
 const ALPHACLIENT_UPDATE_ZIP_NAME: &str = "alphaclient-update.jar";
 const ALPHACLIENT_GITHUB_RELEASE_URL: &str = "https://api.github.com/repos/MsAlexTsuki/AlphaClient/releases/tags/Release";
 const ALPHACLIENT_OFFICIAL_MOD_JAR_NAME: &str = "AlphaClient.jar";
+const ALPHACLIENT_BOOTSTRAP_JAR_NAME: &str = "AlphaBootstrap.jar";
+const ALPHACLIENT_BOOTSTRAP_TWEAKER_CLASS: &str = "org.spongepowered.asm.launch.AlphasBootStrapTweaker";
+const ALPHACLIENT_COREMOD_CLASS: &str = "com.alpharip.staffmod.pvp.LegacyPvpCorePlugin";
 
 const RECORDING_STUDIO_RELEASES_URL: &str = "https://api.github.com/repos/MsAlexTsuki/AlphaClient/releases?per_page=100";
 const RECORDING_STUDIO_ASSET_PREFIX: &str = "AlphaRecordingStudio-";
@@ -205,6 +208,10 @@ struct AlphaClientReleaseManifest {
     version: String,
     download_url: String,
     sha256: String,
+    #[serde(default)]
+    bootstrap_download_url: String,
+    #[serde(default)]
+    bootstrap_sha256: String,
     #[serde(default)]
     changelog: String,
 }
@@ -2442,6 +2449,21 @@ fn alpha_client_directory()
 }
 
 
+fn alpha_client_internal_directory(root: &Path) -> PathBuf {
+    root.join("libraries")
+        .join("com")
+        .join("alphaclient")
+        .join("internal")
+}
+
+fn alpha_client_internal_artifact_paths(root: &Path) -> (PathBuf, PathBuf) {
+    let internal = alpha_client_internal_directory(root);
+    (
+        internal.join(ALPHACLIENT_OFFICIAL_MOD_JAR_NAME),
+        internal.join(ALPHACLIENT_BOOTSTRAP_JAR_NAME),
+    )
+}
+
 fn create_alpha_directories()
     -> Result<PathBuf, String>
 {
@@ -2453,6 +2475,7 @@ fn create_alpha_directories()
 
         root.join("versions"),
         root.join("libraries"),
+        alpha_client_internal_directory(&root),
 
         root.join("assets"),
         root.join("assets").join("indexes"),
@@ -2582,6 +2605,42 @@ fn prepare_alpha_client_dev_sandbox()
             &production_root.join("mods"),
             &sandbox_mods
         )?;
+    }
+
+    // The sandbox receives the current internal AlphaClient artifacts, while
+    // user-managed mods remain isolated in its own mods directory.
+    let production_internal = alpha_client_internal_directory(&production_root);
+    let sandbox_internal = alpha_client_internal_directory(&sandbox_root);
+    fs::create_dir_all(&sandbox_internal).map_err(|error| format!(
+        "Could not create sandbox internal directory {}: {}",
+        sandbox_internal.display(), error
+    ))?;
+    for file_name in [ALPHACLIENT_OFFICIAL_MOD_JAR_NAME, ALPHACLIENT_BOOTSTRAP_JAR_NAME] {
+        let source = production_internal.join(file_name);
+        let destination = sandbox_internal.join(file_name);
+        if !source.is_file() {
+            return Err(format!(
+                "Internal AlphaClient component {} is missing. Repair or update AlphaClient before using the Development Sandbox.",
+                file_name
+            ));
+        }
+        fs::copy(&source, &destination).map_err(|error| format!(
+            "Could not update sandbox internal component {}: {}",
+            file_name, error
+        ))?;
+    }
+
+    // Migrate old sandbox installations away from the legacy mods-folder copy.
+    if let Ok(entries) = fs::read_dir(&sandbox_mods) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && jar_is_alphastaffmod(&path) {
+                fs::remove_file(&path).map_err(|error| format!(
+                    "Could not remove legacy AlphaClient copy from the sandbox mods folder: {}",
+                    error
+                ))?;
+            }
+        }
     }
 
     for directory in ["mods", "config", "logs", "downloads"] {
@@ -2776,59 +2835,142 @@ fn find_built_alphastaffmod_jar()
     })
 }
 
-fn copy_alphaclient_mod_to_mods(
+const ALPHACLIENT_BOOTSTRAP_JAR_ENV: &str = "ALPHACLIENT_BOOTSTRAP_JAR";
+const ALPHACLIENT_BOOTSTRAP_CLASS_ENTRY: &str =
+    "org/spongepowered/asm/launch/AlphasBootStrapTweaker.class";
+
+fn jar_is_alphabootstrap(path: &Path) -> bool {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(_) => return false,
+    };
+    let mut archive = match ZipArchive::new(file) {
+        Ok(archive) => archive,
+        Err(_) => return false,
+    };
+    archive.by_name(ALPHACLIENT_BOOTSTRAP_CLASS_ENTRY).is_ok()
+}
+
+fn find_built_alphabootstrap_jar() -> Result<PathBuf, String> {
+    if let Ok(value) = env::var(ALPHACLIENT_BOOTSTRAP_JAR_ENV) {
+        let path = PathBuf::from(value.trim());
+        if path.is_file() && jar_is_alphabootstrap(&path) {
+            return Ok(path);
+        }
+        return Err(format!(
+            "{} points to an invalid AlphaClient bootstrap JAR: {}",
+            ALPHACLIENT_BOOTSTRAP_JAR_ENV,
+            path.display()
+        ));
+    }
+
+    let client_jar = find_built_alphastaffmod_jar()?;
+    let candidate = client_jar
+        .parent()
+        .ok_or_else(|| "Could not determine the AlphaClient build directory.".to_string())?
+        .join(ALPHACLIENT_BOOTSTRAP_JAR_NAME);
+
+    if candidate.is_file() && jar_is_alphabootstrap(&candidate) {
+        Ok(candidate)
+    } else {
+        Err(format!(
+            "Could not find {} beside the local AlphaClient build. Run the AlphaClient Gradle build so both internal JARs are generated.",
+            candidate.display()
+        ))
+    }
+}
+
+fn replace_internal_artifacts(
+    client_source: &Path,
+    bootstrap_source: &Path,
     root: &Path
-) -> Result<PathBuf, String>
-{
-    let source = find_built_alphastaffmod_jar()?;
-    let mods_dir = root.join("mods");
+) -> Result<(PathBuf, PathBuf), String> {
+    let internal_dir = alpha_client_internal_directory(root);
+    fs::create_dir_all(&internal_dir).map_err(|error| format!(
+        "Could not create AlphaClient internal directory {}: {}",
+        internal_dir.display(), error
+    ))?;
 
-    fs::create_dir_all(&mods_dir)
-        .map_err(|error| {
-            format!(
-                "Could not create AlphaClient mods directory {}: {}",
-                mods_dir.display(),
-                error
-            )
-        })?;
+    let (client_destination, bootstrap_destination) =
+        alpha_client_internal_artifact_paths(root);
+    let client_temporary = internal_dir.join("AlphaClient.jar.new");
+    let bootstrap_temporary = internal_dir.join("AlphaBootstrap.jar.new");
+    let client_backup = internal_dir.join("AlphaClient.jar.backup");
+    let bootstrap_backup = internal_dir.join("AlphaBootstrap.jar.backup");
 
-    // Remove an older Alpha Staff Mod build first so Forge cannot load two
-    // different versions of the same mod at the same time.
-    if let Ok(entries) = fs::read_dir(&mods_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-
-            if path.extension()
-                .and_then(|extension| extension.to_str())
-                .map(|extension| extension.eq_ignore_ascii_case("jar"))
-                != Some(true)
-            {
-                continue;
-            }
-
-            if path != source && jar_is_alphastaffmod(&path) {
-                let _ = fs::remove_file(&path);
-            }
+    for path in [&client_temporary, &bootstrap_temporary, &client_backup, &bootstrap_backup] {
+        if path.exists() {
+            fs::remove_file(path).map_err(|error| format!(
+                "Could not clear previous internal artifact staging file {}: {}",
+                path.display(), error
+            ))?;
         }
     }
 
-    let destination = mods_dir.join(
-        source
-            .file_name()
-            .ok_or_else(|| "Alpha Staff Mod JAR has no filename.".to_string())?
-    );
+    fs::copy(client_source, &client_temporary).map_err(|error| format!(
+        "Could not stage internal AlphaClient JAR: {}", error
+    ))?;
+    fs::copy(bootstrap_source, &bootstrap_temporary).map_err(|error| format!(
+        "Could not stage internal AlphaClient bootstrap JAR: {}", error
+    ))?;
 
-    fs::copy(&source, &destination)
-        .map_err(|error| {
-            format!(
-                "Could not copy Alpha Staff Mod JAR from {} to {}: {}",
-                source.display(),
-                destination.display(),
-                error
-            )
-        })?;
+    let had_client = client_destination.is_file();
+    let had_bootstrap = bootstrap_destination.is_file();
 
-    Ok(destination)
+    if had_client {
+        if let Err(error) = fs::rename(&client_destination, &client_backup) {
+            let _ = fs::remove_file(&client_temporary);
+            let _ = fs::remove_file(&bootstrap_temporary);
+            return Err(format!("Could not back up the installed AlphaClient JAR: {}", error));
+        }
+    }
+    if had_bootstrap {
+        if let Err(error) = fs::rename(&bootstrap_destination, &bootstrap_backup) {
+            if had_client { let _ = fs::rename(&client_backup, &client_destination); }
+            let _ = fs::remove_file(&client_temporary);
+            let _ = fs::remove_file(&bootstrap_temporary);
+            return Err(format!("Could not back up the installed AlphaClient bootstrap: {}", error));
+        }
+    }
+
+    let install_result = fs::rename(&client_temporary, &client_destination)
+        .and_then(|_| fs::rename(&bootstrap_temporary, &bootstrap_destination));
+
+    if let Err(error) = install_result {
+        let _ = fs::remove_file(&client_destination);
+        let _ = fs::remove_file(&bootstrap_destination);
+        if had_client { let _ = fs::rename(&client_backup, &client_destination); }
+        if had_bootstrap { let _ = fs::rename(&bootstrap_backup, &bootstrap_destination); }
+        let _ = fs::remove_file(&client_temporary);
+        let _ = fs::remove_file(&bootstrap_temporary);
+        return Err(format!("Could not install the internal AlphaClient components: {}", error));
+    }
+
+    if had_client { let _ = fs::remove_file(&client_backup); }
+    if had_bootstrap { let _ = fs::remove_file(&bootstrap_backup); }
+
+    Ok((client_destination, bootstrap_destination))
+}
+
+fn remove_legacy_alphaclient_mods(root: &Path) {
+    let mods_dir = root.join("mods");
+    if let Ok(entries) = fs::read_dir(&mods_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && jar_is_alphastaffmod(&path) {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
+fn copy_alphaclient_internal_artifacts(root: &Path) -> Result<PathBuf, String> {
+    let client_source = find_built_alphastaffmod_jar()?;
+    let bootstrap_source = find_built_alphabootstrap_jar()?;
+    let (client_destination, _) =
+        replace_internal_artifacts(&client_source, &bootstrap_source, root)?;
+    remove_legacy_alphaclient_mods(root);
+    Ok(client_destination)
 }
 
 
@@ -4299,6 +4441,21 @@ fn build_classpath(
             .to_string()
     );
 
+    let (internal_client, internal_bootstrap) =
+        alpha_client_internal_artifact_paths(root);
+    for internal_artifact in [&internal_client, &internal_bootstrap] {
+        if !internal_artifact.is_file() {
+            return Err(format!(
+                "Required internal AlphaClient component is missing: {}. Repair or update AlphaClient through the Launcher.",
+                internal_artifact.display()
+            ));
+        }
+        let value = internal_artifact.to_string_lossy().to_string();
+        if seen.insert(value.clone()) {
+            paths.push(value);
+        }
+    }
+
     Ok(
         paths.join(
             if cfg!(windows) {
@@ -4412,27 +4569,26 @@ fn installed_alphaclient_version(
     root: &Path
 ) -> Result<String, String>
 {
-    let mods_dir = root.join("mods");
-    if !mods_dir.is_dir() {
-        return Ok("Not installed".to_string());
-    }
-
+    let (internal_client, _) = alpha_client_internal_artifact_paths(root);
     let mut jars = Vec::<PathBuf>::new();
-    let official_jar = mods_dir.join(ALPHACLIENT_OFFICIAL_MOD_JAR_NAME);
-    if official_jar.is_file() {
-        jars.push(official_jar);
+
+    if internal_client.is_file() {
+        jars.push(internal_client);
     }
 
+    // Read legacy installations so the updater can migrate them out of mods.
+    let mods_dir = root.join("mods");
     if let Ok(entries) = fs::read_dir(&mods_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path == mods_dir.join(ALPHACLIENT_OFFICIAL_MOD_JAR_NAME)
-                || path.extension().and_then(|extension| extension.to_str())
-                    .map(|extension| extension.eq_ignore_ascii_case("jar")) != Some(true)
+            if path.extension().and_then(|extension| extension.to_str())
+                .map(|extension| extension.eq_ignore_ascii_case("jar")) != Some(true)
             {
                 continue;
             }
-            jars.push(path);
+            if !jars.iter().any(|jar| jar == &path) {
+                jars.push(path);
+            }
         }
     }
 
@@ -4668,10 +4824,43 @@ fn fetch_alpha_client_manifest()
         ));
     }
 
+    let bootstrap_asset = assets.iter()
+        .find(|asset| {
+            asset.get("name").and_then(Value::as_str)
+                == Some(ALPHACLIENT_BOOTSTRAP_JAR_NAME)
+        })
+        .ok_or_else(|| format!(
+            "The official AlphaClient Release is missing the required {} internal dependency.",
+            ALPHACLIENT_BOOTSTRAP_JAR_NAME
+        ))?;
+
+    let bootstrap_download_url = bootstrap_asset
+        .get("browser_download_url")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "The AlphaClient bootstrap release asset has no download URL.".to_string())?
+        .to_string();
+    let bootstrap_sha256 = bootstrap_asset
+        .get("digest")
+        .and_then(Value::as_str)
+        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    if bootstrap_sha256.len() != 64
+        || !bootstrap_sha256.chars().all(|character| character.is_ascii_hexdigit())
+    {
+        return Err(
+            "The AlphaClient bootstrap release asset has no valid SHA-256 digest. Publish AlphaBootstrap.jar with a SHA-256 asset digest."
+                .to_string()
+        );
+    }
+
     Ok(AlphaClientReleaseManifest {
         version,
         download_url,
         sha256,
+        bootstrap_download_url,
+        bootstrap_sha256,
         changelog,
     })
 }
@@ -4842,126 +5031,134 @@ fn update_alphaclient_internal()
     let root = create_alpha_directories()?;
     let manifest = fetch_alpha_client_manifest()?;
     let current_version = installed_alphaclient_version(&root)?;
-    let mods_dir = root.join("mods");
-    fs::create_dir_all(&mods_dir).map_err(|error| format!("Could not create mods directory: {}", error))?;
-    let destination = mods_dir.join(ALPHACLIENT_OFFICIAL_MOD_JAR_NAME);
+    let internal_dir = alpha_client_internal_directory(&root);
+    fs::create_dir_all(&internal_dir)
+        .map_err(|error| format!("Could not create AlphaClient internal directory: {}", error))?;
+    let (client_destination, bootstrap_destination) =
+        alpha_client_internal_artifact_paths(&root);
 
-    let installed_jar_version = if destination.is_file() {
-        alphastaffmod_version_from_jar(&destination)
-    } else {
-        None
-    };
-
-    // Prefer a local development build when one is available. The local build
-    // must not be rejected just because the public release has a higher version.
-    // Compare the actual JAR bytes: two builds can share a version string while
-    // containing different bytecode, including a corrected reobfuscated method.
+    // Prefer a complete local development build. Both artifacts are mandatory:
+    // the client CoreMod and the separate early Mixin bootstrap must match.
     if let Ok(local_jar) = find_built_alphastaffmod_jar() {
+        let local_bootstrap = find_built_alphabootstrap_jar()?;
         if let Some(local_version) = alphastaffmod_version_from_jar(&local_jar) {
-            let local_is_already_installed = destination.is_file()
-                && fs::read(&destination).ok() == fs::read(&local_jar).ok();
+            let client_matches = client_destination.is_file()
+                && fs::read(&client_destination).ok() == fs::read(&local_jar).ok();
+            let bootstrap_matches = bootstrap_destination.is_file()
+                && fs::read(&bootstrap_destination).ok() == fs::read(&local_bootstrap).ok();
 
-            if !local_is_already_installed {
-                let temporary_destination = mods_dir.join("AlphaClient.jar.new");
-                fs::copy(&local_jar, &temporary_destination)
-                    .map_err(|error| format!(
-                        "Could not stage local AlphaClient build from {}: {}",
-                        local_jar.display(),
-                        error
-                    ))?;
-                if destination.exists() {
-                    fs::remove_file(&destination)
-                        .map_err(|error| format!("Could not replace existing AlphaClient JAR: {}", error))?;
-                }
-                fs::rename(&temporary_destination, &destination)
-                    .map_err(|error| format!("Could not install local AlphaClient build: {}", error))?;
+            if !client_matches || !bootstrap_matches {
+                replace_internal_artifacts(
+                    &local_jar,
+                    &local_bootstrap,
+                    &root
+                )?;
             }
 
-            // Remove legacy copies so Forge cannot load an older build alongside AlphaClient.jar.
-            if let Ok(entries) = fs::read_dir(&mods_dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path == destination
-                        || path.extension().and_then(|ext| ext.to_str())
-                            .map(|ext| !ext.eq_ignore_ascii_case("jar"))
-                            .unwrap_or(true)
-                    {
-                        continue;
-                    }
-                    if jar_is_alphastaffmod(&path) {
-                        let _ = fs::remove_file(path);
-                    }
-                }
-            }
-
+            remove_legacy_alphaclient_mods(&root);
             write_installed_alphaclient_version(&root, &local_version)?;
             return Ok(format!(
-                "Using local AlphaClient build {} from {}.",
-                local_version,
-                local_jar.display()
+                "Using local AlphaClient build {} with its internal bootstrap.",
+                local_version
             ));
         }
     }
 
-    // Trust the actual mod JAR, not only the bookkeeping marker. Repair missing,
-    // invalid, or outdated installations even when the marker claims they're current.
-    let jar_missing = !destination.is_file();
+    let installed_jar_version = if client_destination.is_file() {
+        alphastaffmod_version_from_jar(&client_destination)
+    } else {
+        None
+    };
+
+    let jar_missing = !client_destination.is_file();
+    let bootstrap_missing = !bootstrap_destination.is_file();
     let jar_version_mismatch = installed_jar_version
         .as_deref()
         .map(|version| parse_version_parts(version) != parse_version_parts(&manifest.version))
         .unwrap_or(true);
     let manifest_is_newer = version_is_newer(&manifest.version, &current_version);
 
-    if !jar_missing && !jar_version_mismatch && !manifest_is_newer {
-        return Ok(format!("AlphaClient {} is already up to date.", installed_jar_version.as_deref().unwrap_or(&current_version)));
+    if !jar_missing && !bootstrap_missing && !jar_version_mismatch && !manifest_is_newer {
+        remove_legacy_alphaclient_mods(&root);
+        return Ok(format!(
+            "AlphaClient {} and its internal bootstrap are already up to date.",
+            installed_jar_version.as_deref().unwrap_or(&current_version)
+        ));
     }
 
-    let download_path = root.join("downloads").join(ALPHACLIENT_UPDATE_ZIP_NAME);
-    let client = http_client()?;
-    download_file(&client, &manifest.download_url, &download_path)?;
+    if manifest.bootstrap_download_url.trim().is_empty()
+        || manifest.bootstrap_sha256.trim().len() != 64
+    {
+        return Err(
+            "The AlphaClient update manifest is missing the required bootstrap download URL or SHA-256 checksum."
+                .to_string()
+        );
+    }
 
-    let expected_hash = manifest.sha256.trim().to_ascii_lowercase();
-    if expected_hash.len() != 64 || !expected_hash.chars().all(|character| character.is_ascii_hexdigit()) {
-        let _ = fs::remove_file(&download_path);
+    let downloads_dir = root.join("downloads");
+    fs::create_dir_all(&downloads_dir)
+        .map_err(|error| format!("Could not create AlphaClient downloads directory: {}", error))?;
+    let client_download = downloads_dir.join(ALPHACLIENT_UPDATE_ZIP_NAME);
+    let bootstrap_download = downloads_dir.join("AlphaBootstrap.jar.download");
+    let client = http_client()?;
+
+    download_file(&client, &manifest.download_url, &client_download)?;
+    download_file(&client, &manifest.bootstrap_download_url, &bootstrap_download)?;
+
+    let expected_client_hash = manifest.sha256.trim().to_ascii_lowercase();
+    if expected_client_hash.len() != 64
+        || !expected_client_hash.chars().all(|character| character.is_ascii_hexdigit())
+    {
+        let _ = fs::remove_file(&client_download);
+        let _ = fs::remove_file(&bootstrap_download);
         return Err("AlphaClient release has an invalid SHA-256 checksum.".to_string());
     }
+    let actual_client_hash = sha256_file(&client_download)?.to_ascii_lowercase();
+    let actual_bootstrap_hash = sha256_file(&bootstrap_download)?.to_ascii_lowercase();
+    let expected_bootstrap_hash = manifest.bootstrap_sha256.trim().to_ascii_lowercase();
 
-    let actual_hash = sha256_file(&download_path)?.to_ascii_lowercase();
-    if actual_hash != expected_hash {
-        let _ = fs::remove_file(&download_path);
-        return Err(format!("AlphaClient update checksum mismatch. Expected {}, got {}.", expected_hash, actual_hash));
+    if actual_client_hash != expected_client_hash {
+        let _ = fs::remove_file(&client_download);
+        let _ = fs::remove_file(&bootstrap_download);
+        return Err(format!(
+            "AlphaClient update checksum mismatch. Expected {}, got {}.",
+            expected_client_hash, actual_client_hash
+        ));
+    }
+    if actual_bootstrap_hash != expected_bootstrap_hash {
+        let _ = fs::remove_file(&client_download);
+        let _ = fs::remove_file(&bootstrap_download);
+        return Err(format!(
+            "AlphaClient bootstrap checksum mismatch. Expected {}, got {}.",
+            expected_bootstrap_hash, actual_bootstrap_hash
+        ));
+    }
+    if !jar_is_alphastaffmod(&client_download) {
+        let _ = fs::remove_file(&client_download);
+        let _ = fs::remove_file(&bootstrap_download);
+        return Err("The downloaded AlphaClient artifact is not a valid AlphaClient JAR.".to_string());
+    }
+    if !jar_is_alphabootstrap(&bootstrap_download) {
+        let _ = fs::remove_file(&client_download);
+        let _ = fs::remove_file(&bootstrap_download);
+        return Err("The downloaded AlphaClient bootstrap artifact is invalid.".to_string());
     }
 
-    // GitHub publishes the client as a single JAR, not a ZIP. Replace the mod JAR
-    // atomically after verifying the download and remove older copies to avoid duplicates.
-    let temporary_destination = mods_dir.join("AlphaClient.jar.new");
-    fs::copy(&download_path, &temporary_destination)
-        .map_err(|error| format!("Could not stage AlphaClient JAR: {}", error))?;
-    if destination.exists() {
-        fs::remove_file(&destination)
-            .map_err(|error| format!("Could not replace existing AlphaClient JAR: {}", error))?;
-    }
-    fs::rename(&temporary_destination, &destination)
-        .map_err(|error| format!("Could not install AlphaClient JAR: {}", error))?;
-
-    if let Ok(entries) = fs::read_dir(&mods_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path == destination || path == download_path || path.extension().and_then(|ext| ext.to_str()).map(|ext| !ext.eq_ignore_ascii_case("jar")).unwrap_or(true) {
-                continue;
-            }
-            if jar_is_alphastaffmod(&path) {
-                let _ = fs::remove_file(path);
-            }
-        }
-    }
-
+    replace_internal_artifacts(
+        &client_download,
+        &bootstrap_download,
+        &root
+    )?;
+    remove_legacy_alphaclient_mods(&root);
     write_installed_alphaclient_version(&root, &manifest.version)?;
-    let _ = fs::remove_file(&download_path);
+    let _ = fs::remove_file(&client_download);
+    let _ = fs::remove_file(&bootstrap_download);
 
-    Ok(format!("AlphaClient updated from {} to {}.", current_version, manifest.version))
+    Ok(format!(
+        "AlphaClient updated from {} to {} with its internal bootstrap.",
+        current_version, manifest.version
+    ))
 }
-
 
 // ============================================================
 // OPTIFINE INSTALLATION
@@ -5245,24 +5442,20 @@ fn install_alphaclient_internal()
         )?;
     }
 
-    let official_mod_path = root.join("mods").join(ALPHACLIENT_OFFICIAL_MOD_JAR_NAME);
-    let mod_path = if official_mod_path.is_file() {
-        official_mod_path
-    } else {
-        // A clean end-user install may not have a locally-built development JAR.
-        // Let the GitHub updater install the official release before launching.
-        copy_alphaclient_mod_to_mods(&root).unwrap_or(official_mod_path)
-    };
+    let (internal_client_path, _) = alpha_client_internal_artifact_paths(&root);
+    if !internal_client_path.is_file() && find_built_alphastaffmod_jar().is_ok() {
+        copy_alphaclient_internal_artifacts(&root)?;
+    }
 
     Ok(
         format!(
-            "AlphaClient {} base installation is ready. Java: {}. Minecraft {} + Forge {}. Asset index: {}. Client mod: {}.",
+            "AlphaClient {} base installation is ready. Java: {}. Minecraft {} + Forge {}. Asset index: {}. Internal client artifact: {}.",
             ALPHACLIENT_VERSION,
             java.display(),
             MINECRAFT_VERSION,
             FORGE_VERSION,
             asset_index,
-            mod_path.display()
+            internal_client_path.display()
         )
     )
 }
@@ -5552,7 +5745,8 @@ async fn launch_alphaclient_for_server(
                         "-Djava.library.path={}",
                         natives_path
                     )
-                );
+                )
+                .arg(format!("-Dfml.coreMods.load={}", ALPHACLIENT_COREMOD_CLASS));
 
             if let Some(server_address) = server.as_deref() {
                 command.arg(format!("-Dalphaclient.partnerServer={}", server_address));
@@ -5565,7 +5759,11 @@ async fn launch_alphaclient_for_server(
                 .arg("-cp")
                 .arg(classpath)
                 .arg(main_class)
-                .args(game_arguments);
+                .args(game_arguments)
+                // Keep Forge's FMLTweaker first; Alpha's custom tweaker runs
+                // in the same LaunchWrapper pass before FML injects CoreMods.
+                .arg("--tweakClass")
+                .arg(ALPHACLIENT_BOOTSTRAP_TWEAKER_CLASS);
 
             #[cfg(target_os = "windows")]
             command.creation_flags(0x08000000); // CREATE_NO_WINDOW: keep Minecraft output in Alpha Nexus without opening a console window.
@@ -5844,10 +6042,13 @@ fn start_offline_test_internal(
                 natives_path
             )
         )
+        .arg(format!("-Dfml.coreMods.load={}", ALPHACLIENT_COREMOD_CLASS))
         .arg("-cp")
         .arg(classpath)
         .arg(main_class)
-        .args(game_arguments);
+        .args(game_arguments)
+        .arg("--tweakClass")
+        .arg(ALPHACLIENT_BOOTSTRAP_TWEAKER_CLASS);
 
     #[cfg(target_os = "windows")]
     command.creation_flags(0x08000000); // CREATE_NO_WINDOW: keep Minecraft output in Alpha Nexus without opening a console window.
@@ -6258,6 +6459,9 @@ fn list_launcher_mods() -> Result<Vec<LauncherMod>, String> {
             {
                 continue;
             }
+            if jar_is_alphastaffmod(&path) {
+                continue;
+            }
             let file_name = match path.file_name().and_then(|name| name.to_str()) {
                 Some(name) => name.to_string(),
                 None => continue,
@@ -6312,6 +6516,9 @@ fn set_launcher_mod_enabled(file_name: String, enabled: bool) -> Result<(), Stri
     let destination = destination_dir.join(&file_name);
     if !source.is_file() {
         return Err(format!("Could not find {} in the expected folder.", file_name));
+    }
+    if jar_is_alphastaffmod(&source) {
+        return Err("Built-in AlphaClient components are managed internally and cannot be disabled or moved as user mods.".to_string());
     }
     if destination.exists() {
         return Err(format!("A file named {} already exists in the destination folder.", file_name));
