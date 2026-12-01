@@ -2979,12 +2979,13 @@ fn replace_internal_artifacts(
 }
 
 fn remove_legacy_alphaclient_mods(root: &Path) {
-    let mods_dir = root.join("mods");
-    if let Ok(entries) = fs::read_dir(&mods_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file() && jar_is_alphastaffmod(&path) {
-                let _ = fs::remove_file(path);
+    for directory in [root.join("mods"), root.join("mods-disabled")] {
+        if let Ok(entries) = fs::read_dir(&directory) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file() && jar_is_alphastaffmod(&path) {
+                    let _ = fs::remove_file(path);
+                }
             }
         }
     }
