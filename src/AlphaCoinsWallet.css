@@ -1,0 +1,125 @@
+.alpha-coins-wallet {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 13px 17px;
+  border: 1px solid rgba(255, 200, 61, 0.22);
+  border-radius: 13px;
+  background: linear-gradient(115deg, rgba(28, 27, 24, 0.98), rgba(13, 14, 17, 0.98));
+  color: #f5f5f5;
+}
+
+.alpha-coins-wallet__identity,
+.alpha-coins-wallet__balance-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alpha-coins-wallet__identity { min-width: 190px; }
+.alpha-coins-wallet__eyebrow,
+.alpha-coins-wallet__balance-label,
+.alpha-coins-wallet__history-title {
+  color: #c4a34c;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.alpha-coins-wallet__identity > strong {
+  font: 700 17px "Space Grotesk", sans-serif;
+}
+
+.alpha-coins-wallet__subtext,
+.alpha-coins-wallet__empty,
+.alpha-coins-wallet__transaction small {
+  color: #92949b;
+  font-size: 11px;
+}
+
+.alpha-coins-wallet__balance-block { margin-left: auto; }
+.alpha-coins-wallet__balance {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: #ffd76b;
+  font: 700 23px "Space Grotesk", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.alpha-coins-wallet__balance span {
+  color: #c4a34c;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.alpha-coins-wallet__refresh {
+  border: 1px solid rgba(255, 200, 61, 0.3);
+  border-radius: 8px;
+  padding: 7px 11px;
+  background: rgba(255, 200, 61, 0.08);
+  color: #f2d58a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.alpha-coins-wallet__refresh:disabled { opacity: 0.45; cursor: default; }
+
+.alpha-coins-wallet__message {
+  flex-basis: 100%;
+  margin: 0;
+  color: #b7bac2;
+  font-size: 12px;
+}
+.alpha-coins-wallet__message--error { color: #ff9a9a; }
+
+.alpha-coins-wallet__history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.alpha-coins-wallet__transaction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.alpha-coins-wallet__transaction-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.alpha-coins-wallet__transaction-copy strong {
+  overflow: hidden;
+  color: #e5e6e9;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alpha-coins-wallet__transaction > strong {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.alpha-coins-wallet__transaction > strong.is-credit { color: #8ed8a8; }
+.alpha-coins-wallet__transaction > strong.is-debit { color: #e8a4a4; }
+
+.store-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.store-frame {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 720px) {
+  .alpha-coins-wallet__balance-block { margin-left: 0; }
+  .alpha-coins-wallet__history { flex-basis: 100%; }
+}

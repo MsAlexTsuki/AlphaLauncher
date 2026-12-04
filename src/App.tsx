@@ -12,6 +12,7 @@ import RankPermissionsManager from "./RankPermissionsManager";
 import ClientModPermissionsManager from "./ClientModPermissionsManager";
 import DeveloperAccountTools from "./DeveloperAccountTools";
 import ModsPage from "./ModsPage";
+import AlphaCoinsWallet from "./AlphaCoinsWallet";
 import "./App.css";
 
 type Page =
@@ -1415,6 +1416,7 @@ console.error("Developer permission check failed:", errorMessage);
 
           {page === "Store" && (
             <div className="page store-page">
+              <AlphaCoinsWallet />
               <iframe
                 title="Alpha Store"
                 src="/store/index.html"
