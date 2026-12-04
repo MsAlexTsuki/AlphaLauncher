@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
 
-type ModRecord = { mod_id: string; display_name: string; category_key: string; description: string; enabled: boolean };
+type ModRecord = { mod_id: string; display_name: string; category_key: string; description: string; enabled: boolean; permission_key: string | null };
+type RankRecord = { rank_key: string; rank_name: string; sort_order: number };
+type Rank = { key: string; label: string };
+
+const RANK_ORDER = [
+  "founder", "owner", "developer", "manager", "plat_admin", "senior_admin", "admin",
+  "senior_moderator", "moderator", "trial_moderator", "partner", "famous", "media",
+  "the_nibbler", "beta", "alpha_plus", "alpha", "elite", "rogue", "scout", "member", "donator",
+];
 type RankPermission = { rank_key: string; mod_id: string; enabled: boolean };
 type PlayerRecord = { user_id: string; username: string; display_name: string | null; rank_key: string };
 type GrantRecord = { id: string; user_id: string; category_key: string; expires_at: string | null; reason: string; username?: string };
@@ -25,13 +33,6 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
-const RANKS = [
-  ["founder", "Founder"], ["owner", "Owner"], ["manager", "Manager"], ["developer", "Developer"], ["plat_admin", "Platform Admin"],
-  ["senior_admin", "Sr Admin"], ["admin", "Admin"], ["senior_moderator", "Sr Mod"], ["moderator", "Moderator"],
-  ["trial_moderator", "T-Mod"], ["beta", "Beta"], ["alpha_plus", "Alpha+"], ["alpha", "Alpha"],
-  ["elite", "Elite"], ["rogue", "Rogue"], ["scout", "Scout"], ["the_nibbler", "The Nibbler"],
-  ["media", "Media"], ["famous", "Famous"], ["partner", "Partner"], ["member", "Member"],
-] as const;
 // Mirrors the actual StaffMods folder tree in AlphaClient. Management contains two subfolders.
 const CLIENT_RANK_FOLDERS = [
   { key: "general", label: "General", description: "Public client modules and Bhop." },
@@ -60,6 +61,7 @@ const DONATOR_SUBFOLDERS = [
 export default function ClientModPermissionsManager() {
   const [activeTab, setActiveTab] = useState<"home" | "rank" | "player" | "rules">("home");
   const [mods, setMods] = useState<ModRecord[]>([]);
+  const [ranks, setRanks] = useState<Rank[]>([]);
   const [permissions, setPermissions] = useState<RankPermission[]>([]);
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
   const [grants, setGrants] = useState<GrantRecord[]>([]);
@@ -82,15 +84,26 @@ export default function ClientModPermissionsManager() {
     setLoading(true); setError("");
     try {
       const [catalog, rankRows, playerRows, grantRows, overrideRows] = await Promise.all([
-        supabase.rpc("admin_list_client_mods"),
+        supabase.rpc("admin_list_client_alphaperms_modules"),
         supabase.rpc("admin_get_client_mod_rank_permissions"),
         supabase.rpc("admin_search_client_mod_players", { p_search: term.trim() }),
         supabase.rpc("admin_list_client_mod_category_grants"),
         supabase.rpc("admin_list_client_mod_user_overrides"),
+        supabase.from("community_ranks").select("rank_key, rank_name, sort_order"),
       ]);
-      for (const result of [catalog, rankRows, playerRows, grantRows, overrideRows]) if (result.error) throw result.error;
-      // Founder-only personal modules are intentionally excluded from Developer → Mods.
+      for (const result of [catalog, rankRows, playerRows, grantRows, overrideRows, communityRanks]) if (result.error) throw result.error;
+      // The module list is joined to AlphaPerms' canonical mod.<id> catalog.
+      // Founder-only personal modules remain excluded from Developer → Mods.
       setMods(((catalog.data ?? []) as ModRecord[]).filter(mod => mod.category_key !== "founder"));
+      const nextRanks = ((communityRanks.data ?? []) as RankRecord[])
+        .map(rank => ({ key: rank.rank_key, label: rank.rank_key === "beta" ? "BETA" : rank.rank_name }))
+        .sort((a, b) => {
+          const ai = RANK_ORDER.indexOf(a.key);
+          const bi = RANK_ORDER.indexOf(b.key);
+          return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi)
+            || a.label.localeCompare(b.label);
+        });
+      setRanks(nextRanks);
       setPermissions((rankRows.data ?? []) as RankPermission[]);
       setPlayers(((playerRows.data ?? []) as RankSearchPlayer[]).map(player => ({
         user_id: player.user_id,
@@ -133,6 +146,9 @@ export default function ClientModPermissionsManager() {
   const saveRankDefaults = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
+      if (mods.some(mod => !mod.permission_key)) {
+        throw new Error("At least one client module is missing its matching AlphaPerms mod.* permission ID. No changes were saved.");
+      }
       const { error: rpcError } = await supabase.rpc("save_client_mod_rank_permissions", {
         p_rank_key: selectedRank,
         p_permissions: mods.map(mod => ({
@@ -236,9 +252,9 @@ export default function ClientModPermissionsManager() {
       <div className="section-header"><div><span className="card-label">ALPHACLIENT FOLDERS</span><h3>Rank permission folders</h3></div><button className="small-button" onClick={() => void load()} disabled={loading || busy}>Refresh</button></div>
       <p className="subtitle">Choose a community rank, then use the same folder structure as AlphaClient → StaffMods. Every current client folder is listed, including empty folders, so new modules can be assigned without redesigning this screen.</p>
       <div className="rank-permission-rank-section">
-        <div className="rank-folder-editor-heading"><div><span className="card-label">COMMUNITY RANKS</span><h4>Select a rank to configure</h4></div><span className="rank-folder-count">{RANKS.length} ranks</span></div>
+        <div className="rank-folder-editor-heading"><div><span className="card-label">COMMUNITY RANKS</span><h4>Select a rank to configure</h4></div><span className="rank-folder-count">{ranks.length} ranks</span></div>
         <div className="rank-folder-grid" aria-label="Community ranks">
-          {RANKS.map(([key, label]) => {
+          {ranks.map(({ key, label }) => {
             const enabledCount = mods.filter(mod => isModEnabledForSelectedRank(mod, key)).length;
             const active = selectedRank === key;
             return <button type="button" key={key} className={`rank-folder-card${active ? " is-selected" : ""}`}
@@ -251,7 +267,7 @@ export default function ClientModPermissionsManager() {
         </div>
       </div>
       <div className="rank-client-folders-section">
-        <div className="rank-folder-editor-heading"><div><span className="card-label">CLIENT FOLDERS</span><h4>{RANKS.find(([key]) => key === selectedRank)?.[1] ?? selectedRank} · Mod access</h4></div></div>
+        <div className="rank-folder-editor-heading"><div><span className="card-label">CLIENT FOLDERS</span><h4>{ranks.find(rank => rank.key === selectedRank)?.label ?? selectedRank} · Mod access</h4></div></div>
       <div className="rank-folder-grid" aria-label="AlphaClient rank folders">
         {CLIENT_RANK_FOLDERS.map(folder => {
           const folderMods = getFolderMods(folder.key);
@@ -327,10 +343,10 @@ export default function ClientModPermissionsManager() {
               const lockedForRank = founderOnly && selectedRank !== "founder";
               const enabled = isModEnabledForSelectedRank(mod);
               return <div className={`rank-mod-row${enabled ? " is-enabled" : ""}`} key={mod.mod_id}>
-                <span className="rank-mod-copy"><strong>{mod.display_name}{founderOnly ? " · Founder only" : ""}</strong><small>{mod.description} · {mod.mod_id}</small></span>
+                <span className="rank-mod-copy"><strong>{mod.display_name}{founderOnly ? " · Founder only" : ""}</strong><small>{mod.description} · {mod.permission_key ?? "Missing AlphaPerms permission ID"}</small></span>
                 <button type="button" className="mods-permission-switch" role="switch"
                   aria-label={`${mod.display_name} permission`} aria-checked={enabled}
-                  disabled={selectedRank === "founder" || selectedRank === "owner" || lockedForRank}
+                  disabled={selectedRank === "founder" || selectedRank === "owner" || lockedForRank || !mod.permission_key}
                   onClick={() => setPermissions(old => {
                     const current = old.find(permission => permission.rank_key === selectedRank && permission.mod_id === mod.mod_id)?.enabled ?? false;
                     const rest = old.filter(permission => !(permission.rank_key === selectedRank && permission.mod_id === mod.mod_id));
@@ -340,7 +356,7 @@ export default function ClientModPermissionsManager() {
             })}
           </div>}
         <button className="large-play-button developer-start-button" onClick={() => void saveRankDefaults()} disabled={busy || loading || selectedRank === "founder" || selectedRank === "owner"}>
-          {busy ? "SAVING…" : `SAVE ${(RANKS.find(([key]) => key === selectedRank)?.[1] ?? selectedRank).toUpperCase()} PERMISSIONS`}
+          {busy ? "SAVING…" : `SAVE ${(ranks.find(rank => rank.key === selectedRank)?.label ?? selectedRank).toUpperCase()} PERMISSIONS`}
         </button>
       </div>
       </div>
