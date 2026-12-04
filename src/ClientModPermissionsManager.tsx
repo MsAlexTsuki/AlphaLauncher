@@ -250,7 +250,7 @@ export default function ClientModPermissionsManager() {
     </>}
     {activeTab === "rank" && <section className="section-card developer-card">
       <div className="section-header"><div><span className="card-label">ALPHACLIENT FOLDERS</span><h3>Rank permission folders</h3></div><button className="small-button" onClick={() => void load()} disabled={loading || busy}>Refresh</button></div>
-      <p className="subtitle">Choose a community rank, then use the same folder structure as AlphaClient → StaffMods. Every current client folder is listed, including empty folders, so new modules can be assigned without redesigning this screen.</p>
+      <p className="subtitle">Choose a community rank, then use the same folder structure as AlphaClient → StaffMods. Module entries are linked to the client's AlphaPerms mod.* catalog and use the same rank-module permissions as /alphaperms. Every current client folder is listed, including empty folders.</p>
       <div className="rank-permission-rank-section">
         <div className="rank-folder-editor-heading"><div><span className="card-label">COMMUNITY RANKS</span><h4>Select a rank to configure</h4></div><span className="rank-folder-count">{ranks.length} ranks</span></div>
         <div className="rank-folder-grid" aria-label="Community ranks">
