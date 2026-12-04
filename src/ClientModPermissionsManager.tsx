@@ -83,7 +83,7 @@ export default function ClientModPermissionsManager() {
   const load = async (term = search) => {
     setLoading(true); setError("");
     try {
-      const [catalog, rankRows, playerRows, grantRows, overrideRows] = await Promise.all([
+      const [catalog, rankRows, playerRows, grantRows, overrideRows, communityRanks] = await Promise.all([
         supabase.rpc("admin_list_client_alphaperms_modules"),
         supabase.rpc("admin_get_client_mod_rank_permissions"),
         supabase.rpc("admin_search_client_mod_players", { p_search: term.trim() }),
