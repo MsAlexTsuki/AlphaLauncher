@@ -15,12 +15,14 @@ import ModsPage from "./ModsPage";
 import AlphaCoinsWallet from "./AlphaCoinsWallet";
 import "./App.css";
 
+type WebsiteTab = "Home" | "Store" | "Cape Vault";
+
 type Page =
   | "Home"
   | "Play"
   | "Versions"
   | "Mods"
-  | "Store"
+  | "Website"
   | "Community"
   | "Friends"
   | "Developer"
@@ -270,6 +272,7 @@ function LauncherApp() {
     };
   }, []);
   const [page, setPage] = useState<Page>("Home");
+  const [websiteTab, setWebsiteTab] = useState<WebsiteTab>("Home");
   const [chatTargetFriendId, setChatTargetFriendId] = useState<string | null>(null);
   const [chatProfileTargetId, setChatProfileTargetId] = useState<string | null>(null);
   const [communityLoginRequested, setCommunityLoginRequested] = useState(false);
@@ -290,18 +293,27 @@ function LauncherApp() {
 
   useEffect(() => {
     let disposed = false;
+    let authEventReceived = false;
+    Object.assign(window, { alphaSupabase: supabase });
+
     void supabase.auth.getUser().then(({ data, error }) => {
       if (!disposed && !error) setAlphaAccountUser(data.user);
     }).catch(() => {});
 
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (disposed || error || authEventReceived) return;
+      void invoke("set_store_auth_token", { accessToken: data.session?.access_token ?? null })
+        .catch((storeError) => console.warn("Could not sync Alpha Account authentication with the Store:", storeError));
+    }).catch((sessionError) => console.warn("Could not read the Alpha Account session for the Store:", sessionError));
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      authEventReceived = true;
       setAlphaAccountUser(session?.user ?? null);
+      void invoke("set_store_auth_token", { accessToken: session?.access_token ?? null })
+        .catch((storeError) => console.warn("Could not sync Alpha Account authentication with the Store:", storeError));
     });
 
-    return () => {
-      disposed = true;
-      subscription.unsubscribe();
-    };
+    return () => { disposed = true; subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -1193,7 +1205,7 @@ console.error("Developer permission check failed:", errorMessage);
     { name: "Mods", icon: "◆" },
     { name: "Community", icon: "◉" },
     { name: "Friends", icon: "♧" },
-    { name: "Store", icon: "◇" },
+    { name: "Website", icon: "◇" },
     { name: "Developer", icon: "⌘" },
     { name: "Chats", icon: "✉" },
     { name: "Alpha Nexus", icon: "⌂" },
@@ -1414,14 +1426,22 @@ console.error("Developer permission check failed:", errorMessage);
 
           {page === "Mods" && <ModsPage />}
 
-          {page === "Store" && (
-            <div className="page store-page">
-              <AlphaCoinsWallet />
-              <iframe
-                title="Alpha Store"
-                src="/store/index.html"
-                className="store-frame"
-              />
+          {page === "Website" && (
+            <div className="page website-page">
+              <div className="website-tabs" role="tablist" aria-label="Website pages">
+                {(["Home", "Store", "Cape Vault"] as const).map((tab) => (
+                  <button key={tab} type="button" role="tab" aria-selected={websiteTab === tab}
+                    className={`website-tab ${websiteTab === tab ? "is-active" : ""}`}
+                    onClick={() => setWebsiteTab(tab)}>{tab}</button>
+                ))}
+              </div>
+              {websiteTab === "Store" && <AlphaCoinsWallet />}
+              <iframe key={`${websiteTab}-${alphaAccountUser?.id ?? "signed-out"}`}
+                title={`AlphaClient ${websiteTab}`}
+                src={websiteTab === "Home" ? "/website/AlphaClient_Home.html"
+                  : websiteTab === "Store" ? "/website/AlphaClient_Store.html"
+                  : "/website/AlphaClient_Cape_Vault_Launcher.html"}
+                className="website-frame" />
             </div>
           )}
 

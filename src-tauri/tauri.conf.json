@@ -39,6 +39,7 @@
         "shadow": false
       }
     ],
+    "withGlobalTauri": true,
     "security": {
       "csp": null
     }

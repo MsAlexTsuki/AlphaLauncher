@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { supabase } from "./lib/supabase";
 import {
   getMyAlphaCoinsTransactions,
@@ -30,6 +31,15 @@ export default function AlphaCoinsWallet() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void listen("alpha-coins-wallet-updated", () => setRefreshVersion((value) => value + 1))
+      .then((stopListening) => { if (disposed) stopListening(); else unlisten = stopListening; })
+      .catch((listenError) => console.warn("Could not listen for AlphaCoins wallet updates:", listenError));
+    return () => { disposed = true; unlisten?.(); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

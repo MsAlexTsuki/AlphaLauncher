@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlphaClient Store</title>
+<meta name="claude:search" content="In-game store for a Minecraft client, similar to Lunar Client and Fortnite. A real 3D Minecraft skin shows capes, wings and emotes, with a daily shop and timer, discounted bundles, ranks and modules bought with AlphaCoins, plus an admin panel. Bright rarity cards on a dark theme.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0e1a;--bg2:#131629;--line:#252a47;--text:#f4f5ff;--muted:#9097bf;--acc:#4f8cff;--coin:#ffc740;
+--common:linear-gradient(160deg,#5b6382,#2c3150);--rare:linear-gradient(160deg,#2f86ff,#14327f);--epic:linear-gradient(160deg,#a259ff,#3f1688);
+--legendary:linear-gradient(160deg,#ffb12e,#b8360c);--mythic:linear-gradient(160deg,#ff4f9a,#6d1747);--f:Outfit,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--f);overflow:hidden;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:24px;padding:14px 32px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:1.3rem;letter-spacing:-.02em}.logo span{color:var(--acc)}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:500;white-space:nowrap}
+nav button:hover{color:var(--text);background:#ffffff0a}nav button.on{color:var(--text);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.search{margin-left:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:200px}
+.coins{display:flex;align-items:center;gap:8px;font-weight:600;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;font-variant-numeric:tabular-nums}
+.c{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--coin) 50%,#b07a12);flex:none;display:inline-block}
+.admin{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.85rem;color:#ffb3b3;background:#ff4f4f1a;border:1px solid #ff4f4f55;border-radius:8px;padding:7px 12px}
+.admin:hover{background:#ff4f4f2e}.admin[hidden]{display:none}
+main{flex:1;overflow-y:auto;padding:28px 32px 48px}
+.ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}.ahead h2{margin:0 auto 0 0;font-size:1.6rem}
+.atabs{display:flex;gap:4px;margin-bottom:22px;border-bottom:1px solid var(--line);overflow-x:auto}
+.atabs button{flex:none;white-space:nowrap;padding:10px 14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}.atabs button.on{color:var(--text);border-color:var(--acc)}
+.tbl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tr{display:grid;grid-template-columns:14px 2fr 1fr 1fr 1fr auto auto;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);background:var(--bg2)}
+.tr:first-child{border-top:0}.tr span{color:var(--muted)}.sw{width:14px;height:14px;border-radius:4px}
+.tr button{color:var(--muted);font-size:.85rem}.tr button:hover{color:var(--text)}.tr .del{color:#ff8a8a}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+.form label,.lab{display:flex;flex-direction:column;gap:6px;font-size:.85rem;color:var(--muted)}
+.form input,.form select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--text);font:inherit}
+.form input[type=color]{padding:2px;height:40px}.full{grid-column:1/-1}.fa{display:flex;gap:10px;justify-content:flex-end}
+.checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.form .ck{flex-direction:row;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--text)}
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--line)}
+.edit{display:grid;grid-template-columns:minmax(260px,1fr) 1.5fr;gap:16px;margin-bottom:20px;align-items:start}
+.eview{background:var(--epic);border-radius:14px;height:460px;position:sticky;top:0;overflow:hidden}.eview canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.kb{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--text)}.kb.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}.kb:disabled{opacity:.4;cursor:default}
+.form input[type=range]{padding:0;accent-color:var(--acc)}.form output{color:var(--text);font-variant-numeric:tabular-nums}
+.rw{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:36px}
+.rd{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center}
+.rd span{display:block;color:var(--muted);font-size:.75rem;margin-bottom:4px}.rd b{display:flex;align-items:center;justify-content:center;gap:5px;font-variant-numeric:tabular-nums}
+.rd.done{opacity:.45}
+.closed{text-align:center;padding:90px 20px}.closed h2{font-size:2rem;margin:0 0 8px}.closed p{color:var(--muted);margin:0}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:color-mix(in srgb,var(--acc) 12%,var(--bg2));border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.lr .kb{flex:none}.lr{align-items:center}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:36px}
+.bcard{position:relative;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}.bcard h3{margin:0;font-size:1.4rem;font-weight:800;letter-spacing:-.02em}.bcard p{margin:0;opacity:.9}
+.bits{display:flex;gap:8px;flex-wrap:wrap}.bits span{background:#0004;border-radius:10px;padding:6px;min-width:56px;height:62px;display:grid;place-items:center;font-size:.75rem;font-weight:600;text-align:center}
+.bits img{height:48px;max-width:72px;object-fit:contain;image-rendering:pixelated}.bcard .buyrow{display:flex;gap:12px;align-items:center;margin-top:auto;flex-wrap:wrap}.rd.big{border-color:var(--coin);background:color-mix(in srgb,var(--coin) 12%,var(--bg2))}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.72rem;color:var(--muted);margin-top:6px}.ri img{height:34px;max-width:90%;object-fit:contain;image-rendering:pixelated}.rd.now{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg2))}
+.tr button:disabled{opacity:.3;cursor:default}
+@media (max-width:820px){.rw{grid-template-columns:repeat(4,1fr)}}
+.nbadge{position:absolute;bottom:10px;left:10px;font-size:.72rem;font-weight:700;background:#fff;color:#14162b;padding:2px 8px;border-radius:5px}
+.until{display:block;font-size:.78rem;color:#ffb3b3}
+.form textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--text);font:12px/1.4 ui-monospace,Consolas,monospace;min-height:180px;resize:vertical}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.kpi{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi span{color:var(--muted);font-size:.85rem}.kpi b{display:block;font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:140px;margin-top:12px}.bars div{flex:1;background:var(--acc);border-radius:3px 3px 0 0;opacity:.85}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .panel{margin:0}
+.lr{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-variant-numeric:tabular-nums}.lr span:last-child{color:var(--muted)}
+.meter{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-bottom:4px}.meter i{display:block;height:100%;background:var(--acc)}
+.notice{background:color-mix(in srgb,var(--acc) 18%,var(--bg2));border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);border-radius:12px;padding:12px 16px;margin-bottom:20px;font-weight:500}
+@media (max-width:820px){.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+.cbox{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(380px,100%);display:flex;flex-direction:column;gap:14px}.cbox h3{margin:0;font-size:1.3rem}
+.cbox input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;text-transform:uppercase;letter-spacing:.05em}
+@media (min-width:821px){.search{flex:0 1 200px;width:auto;min-width:110px}nav{min-width:0}}.hbtn,.admin,.coins{white-space:nowrap;flex:none}
+.agroups{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.agroups .kb{font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}.cal>div{background:var(--bg2);min-height:92px;padding:6px 7px;font-size:.78rem}.cal .h{min-height:0;color:var(--muted);text-align:center;font-weight:600;padding:8px}.cal .o{background:var(--bg);opacity:.6}.cal .t>b{background:var(--acc);color:#fff;border-radius:999px;padding:1px 7px}
+.chip{display:block;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)}.chip i,.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--c,var(--acc))}
+.xk{position:fixed;inset:0;background:#000a;display:flex;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:90}.xk[hidden]{display:none}.xkb{width:min(560px,92vw);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 20px 60px #0008}.xkb input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--text);font:inherit;margin-bottom:6px}
+#xkl button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:9px 12px;border-radius:8px;color:var(--text)}#xkl button.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}#xkl small{color:var(--muted)}
+@media (max-width:820px){.cal>div{min-height:60px;padding:4px}.chip{font-size:.65rem}}
+.xcompact .tr{padding:6px 14px}.xcompact .form{padding:14px;gap:10px}.xcompact .kpi,.xcompact .panel{padding:10px 12px}
+.hbtn{font-weight:600;font-size:.85rem;border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--text)}.hbtn:hover{border-color:var(--muted)}
+.sbadge{position:absolute;top:10px;right:10px;font-size:.72rem;font-weight:700;background:#ff4f4f;color:#fff;padding:2px 8px;border-radius:5px}
+.sin{width:70px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--text);font:inherit}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.swb{border:2px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;background:var(--bg2)}.swb.on{border-color:var(--acc)}
+.swb i{display:flex;height:56px}.swb i b{flex:1}.swb span{display:block;padding:8px 10px;font-size:.85rem}
+@media (max-width:820px){.edit{grid-template-columns:minmax(0,1fr)}.eview{position:static;height:320px}}
+@media (max-width:820px){.form{grid-template-columns:1fr 1fr}.tr{grid-template-columns:14px 1fr auto auto}.tr span:not(.sw){display:none}}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:340px;border-radius:20px;overflow:hidden;background:var(--legendary);margin-bottom:36px;position:relative}
+.hero .txt{padding:40px;display:flex;flex-direction:column;justify-content:center;gap:12px;z-index:1}
+.pill{align-self:flex-start;background:#0004;padding:4px 12px;border-radius:999px;font-size:.8rem;font-weight:600}
+.hero h1{font-size:2.8rem;line-height:1;margin:0;font-weight:800;letter-spacing:-.03em}
+.hero p{margin:0;max-width:40ch;opacity:.9}
+.hero .buyrow{display:flex;gap:12px;align-items:center;margin-top:8px}
+.old{text-decoration:line-through;opacity:.7}
+.hero>div:last-child{min-height:300px}.hero canvas{width:100%;height:100%;display:block}
+.btn{background:#fff;color:#14162b;font-weight:600;padding:12px 22px;border-radius:10px}
+.btn:hover{transform:translateY(-1px)}.btn.dark{background:#0006;color:#fff}
+.btn:disabled{background:#ffffff22;color:#ffffff88;cursor:default;transform:none}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 14px}
+.sec h2{margin:0;font-size:1.35rem;font-weight:600}.sec span{color:var(--muted);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cardw,180px),1fr));gap:14px;margin-bottom:36px}
+.card{border-radius:var(--rad,14px);overflow:hidden;text-align:left;padding:0;background:var(--bg2);transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.art{aspect-ratio:1;display:grid;place-items:center;position:relative}
+.art img{height:68%;max-width:84%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 10px 18px #0007)}
+.art .em{font-size:1.4rem;font-weight:800;letter-spacing:-.02em;text-shadow:0 4px 18px #0006}
+.art .tagp{font-weight:800;background:#0005;padding:6px 12px;border-radius:6px}
+.badge{position:absolute;top:10px;left:10px;font-size:.72rem;font-weight:600;background:#0006;padding:2px 8px;border-radius:5px}
+.owned{position:absolute;top:10px;right:10px;font-size:.72rem;font-weight:600;background:#3ddc97;color:#062317;padding:2px 8px;border-radius:5px}
+.meta{padding:10px 12px 12px}.meta b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.rows{display:flex;flex-direction:column;gap:10px;margin-bottom:36px}
+.row{display:flex;align-items:center;gap:16px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-align:left}
+.row:hover{border-color:#3a4170}.row div{flex:1}.row small{display:block;color:var(--muted)}
+.empty{color:var(--muted)}
+.modal{position:fixed;inset:0;background:#05060dcc;backdrop-filter:blur(6px);display:none;place-items:center;padding:20px;z-index:10}
+.modal.show{display:grid}
+.box{width:min(900px,100%);max-height:100%;overflow-x:hidden;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--bg2);border:1px solid var(--line);border-radius:20px}
+.view{position:relative;min-height:440px;min-width:0;overflow:hidden}.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.info{padding:32px;display:flex;flex-direction:column;gap:12px}
+.info h3{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.info p{margin:0;color:var(--muted)}.info ul{margin:0;padding-left:18px;color:var(--muted)}
+.info .bp{display:flex;align-items:center;gap:8px;font-size:1.4rem;font-weight:600;margin-top:auto}
+.acts{display:flex;gap:10px}.acts .btn{flex:1}
+.x{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:#0006;font-size:1.1rem}
+.toast{position:fixed;bottom:28px;left:50%;transform:translate(-50%,10px);background:#fff;color:#14162b;font-weight:600;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:820px){header{flex-wrap:wrap;padding:12px 16px;gap:10px}.search{order:3;width:100%}main{padding:18px 16px}.hero{grid-template-columns:minmax(0,1fr)}.box{grid-template-columns:minmax(0,1fr)}.modal{padding:10px}.hero canvas{height:260px}.hero h1{font-size:2rem}.view{min-height:300px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="admin-ux">
+.form>.fa:not(.full),.form>button{align-self:end}
+.ahead{position:sticky;top:-28px;z-index:15;background:var(--bg);margin:-28px 0 12px;padding:16px 0 12px}
+@media (max-width:820px){.ahead{top:-18px;margin-top:-18px;padding-top:12px}}
+.zpins{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+@media (min-width:821px){.zitems .tr{grid-template-columns:22px 14px 2fr 1fr 1fr 1fr 40px 76px 108px!important}}
+</style>
+<style id="player-ux">.pbar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:16px;color:var(--muted);font-size:.85rem}.pbar select{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}#pwish{flex:1 0 100%}#pwish[hidden]{display:none}:has(>#pwish){flex-wrap:wrap}#tabs button{white-space:nowrap}@media (min-width:821px){#tabs{overflow-x:auto;scrollbar-width:thin}}#tabs{scrollbar-width:none!important}#tabs::-webkit-scrollbar{display:none}</style>
+<style id="player-ux2">.pnav{flex:1 0 100%;display:flex;gap:10px}.pnav>*{flex:1}.pnav[hidden]{display:none}.pheart{position:absolute;left:10px;bottom:10px;color:#fff;background:#0008;border-radius:8px;padding:2px 8px}.pchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:28px}.pchip{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px}.pchip span,.pnote{color:var(--muted);font-size:.85rem}.pchip progress{width:100%;height:6px;accent-color:var(--acc)}.pnote{margin:0 0 12px}</style>
+<style id="player-ux3">.pfit{flex:1 0 100%}.pfit[hidden]{display:none}</style>
+<style id="admin-preview">.zprev{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;gap:14px;align-items:center;width:max-content;max-width:92vw;background:var(--bg2);border:1px solid var(--acc);border-radius:12px;padding:10px 14px}.zprev[hidden]{display:none}</style>
+<style id="admin-dash">.zdash{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.zwide{grid-column:1/-1}.zbars{display:flex;gap:10px;align-items:flex-end;margin-top:12px}.zbars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}.zbars i{width:100%;background:var(--acc);border-radius:4px}.zbars small{color:var(--muted)}.zrow{display:flex;justify-content:space-between;gap:12px;width:100%;padding:8px 0;text-align:left}.zrow span:last-child{color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}@media (max-width:820px){.zdash{grid-template-columns:1fr}}</style>
+<style id="admin-dash2">.zhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:28px 0 12px}.zhead h3{margin:0;font-size:1.1rem}.zhead>div{display:flex;flex-wrap:wrap;gap:6px}.zd2{margin-top:0}.zd2 .panel{margin:0;min-width:0}.zkp small{display:block;color:var(--muted);font-size:.75rem;margin-top:2px}.zb{display:grid;grid-template-columns:minmax(60px,120px) 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:.85rem}.zb>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zb>span:last-child{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.zt{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}.zt i{display:block;height:100%;border-radius:99px;background:var(--acc)}.zheat{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin-top:12px}.zheat i{aspect-ratio:1;border-radius:3px;background:var(--bg);border:1px solid var(--line)}.zsvg{width:100%;height:auto;display:block;margin-top:8px}.zleg{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:.75rem;margin-top:4px}.zsep{height:1px;background:var(--line);margin:10px 0}.zd2 button.zrow{background:none;border:0;color:var(--text);cursor:pointer;border-radius:6px}.zd2 button.zrow:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}.ahead h2{width:0;overflow:hidden;font-size:0;margin:0 auto 0 0}@media (max-width:820px){body.inadmin>header{display:none}body.inadmin .ahead{position:static;margin:0 0 12px;padding:0}}@media (max-width:820px){main{overflow-x:hidden}.form{grid-template-columns:minmax(0,1fr)!important}.form>*{grid-column:1/-1!important;min-width:0}.form input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),.form select,.form textarea{width:100%;box-sizing:border-box;min-width:0}.form .fa{flex-wrap:wrap;justify-content:stretch}.form .fa>*{flex:1 1 140px}.tr{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px 12px}.tr>b{flex:1 1 0;min-width:0}}.zd2 textarea{width:100%;box-sizing:border-box;margin-top:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--text);font:inherit;resize:vertical;min-height:90px}</style>
+<style id="admin-ledger">.blt{display:flex;flex-direction:column}.blr{display:grid;grid-template-columns:82px 1fr auto;gap:2px 12px;align-items:center;width:100%;padding:10px 14px;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left;cursor:pointer;font:inherit}.blt>.blr:first-child{border-top:0}.blr:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}.blr small{display:block;color:var(--muted);font-size:.75rem}.blr .amt{font-variant-numeric:tabular-nums;text-align:right}.blr .pos{color:#7ee2a0}.blr .neg{color:#ff8a8a}.bld{padding:12px 14px 14px;border-top:1px dashed var(--line);background:color-mix(in srgb,var(--acc) 5%,transparent)}.bld .checks{display:flex;flex-wrap:wrap;gap:6px}</style>
+<style id="admin-mod">.zm .sec{margin-bottom:12px}.zm .two{margin-bottom:0}.zm button.zrow{background:none;border:0;color:var(--text);cursor:pointer;border-radius:6px}.zm button.zrow:hover,.zd2 button.zrow:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}.zmrow{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.zmrow>div:first-child{min-width:0;flex:1 1 200px}.zmrow p{margin:4px 0 0;color:var(--muted);font-size:.85rem}.zmrow small{color:var(--muted)}.zmact{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.zchip{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:6px}.zchip.hi{color:#ff8a8a;border-color:#ff8a8a66}.zchip.ok{color:#7ee2a0;border-color:#7ee2a066}.zchip.wa{color:var(--coin);border-color:#ffc74066}.zmbox{display:flex;flex-direction:column;gap:8px;margin-top:10px}.zmbox input,.zmbox select,.zmbox textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--text);font:inherit;width:100%;box-sizing:border-box}.zmbox textarea{min-height:70px;resize:vertical}.zmnote{border-left:2px solid var(--line);padding:2px 0 2px 10px;margin:8px 0;font-size:.88rem}.zmnote small{display:block;color:var(--muted)}.zmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.zlink{background:none;border:0;padding:0;color:var(--acc);cursor:pointer;font:inherit}.zm .zrow span:first-child{white-space:normal}.zmchk{display:flex;gap:8px;align-items:flex-start;padding:4px 0;background:none;border:0;color:var(--text);cursor:pointer;text-align:left;font:inherit}label.zmchk{cursor:pointer}.zmchk input{margin-top:4px}.zmchk span:first-child{flex:none}</style>
+<style id="support-ui">.hbtn.sup{border-color:color-mix(in srgb,var(--acc) 60%,var(--line));color:var(--text)}.hbtn.sup:hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.supfab{position:fixed;right:20px;bottom:20px;z-index:9;display:flex;align-items:center;gap:8px;background:var(--acc);color:#fff;font-weight:700;border-radius:999px;padding:12px 18px;box-shadow:0 8px 24px #0007}.supfab:hover{filter:brightness(1.1)}
+.supbox{width:min(440px,100%)}.supbox select,.supbox textarea,.supbox input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit;text-transform:none;letter-spacing:0;width:100%}.supbox textarea{min-height:120px;resize:vertical}.supbox label{display:flex;flex-direction:column;gap:6px;font-size:.85rem;color:var(--muted)}.supbox small{color:var(--muted)}
+@media (max-width:820px){.supfab{right:12px;bottom:12px;padding:10px 14px}}</style>
+<style>#menuWrap{position:relative;flex:none;margin-right:auto}#menuWrap.open{z-index:15}
+#menuBtn{width:42px;height:38px;border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:20px;line-height:1;cursor:pointer}
+#menuBtn:hover,#menuWrap.open #menuBtn{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+#menuWrap #tabs{display:none;position:absolute;top:calc(100% + 8px);left:0;flex-direction:column;flex-wrap:nowrap;width:220px;max-width:80vw;max-height:70vh;overflow-y:auto!important;padding:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0008}
+#menuWrap.open #tabs{display:flex}
+#menuWrap #tabs button{text-align:left;flex:none}
+</style>
+<style>.atabs{scrollbar-width:none!important}.atabs::-webkit-scrollbar{display:none}</style>
+<script>document.addEventListener("wheel",function(e){var t=e.target.closest&&e.target.closest(".atabs");if(!t||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;var m=t.scrollWidth-t.clientWidth;if(m>0){t.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})</script>
+<style>:has(>.ptag){position:relative}.ptag{position:absolute;top:14px;left:14px;max-width:calc(100% - 80px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border-radius:999px;background:#0006;color:#fff;font-size:13px;font-weight:600;pointer-events:none;z-index:2}</style>
+<style id="popup-polish">
+#mview{min-height:0;overflow:hidden}#mview canvas{position:absolute;inset:0;filter:drop-shadow(0 14px 18px #0007)}
+@media (min-width:821px){#modal .box{height:min(680px,100%);grid-template-rows:minmax(0,1fr);overflow:hidden}#modal .info{min-height:0;overflow-y:auto;scrollbar-width:none}#modal .info::-webkit-scrollbar{display:none}}
+#modal .info>*{flex-shrink:0}#modal #mbn{order:1}
+#modal .acts{flex-wrap:wrap;gap:8px}#modal .acts>*{flex:1 0 100%;margin:0}#modal .acts>#mtry,#modal .acts>#mgift,#modal .acts>#mcmp{flex:1 1 0;white-space:nowrap;padding-left:8px;padding-right:8px}#modal .acts>#mbuy{order:-1}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" id="logo">Alpha<span>Client</span></div>
+  <div id="menuWrap"><button type="button" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="tabs">&#9776;</button><nav id="tabs"></nav></div>
+  <script>(function(){var w=document.getElementById("menuWrap"),b=document.getElementById("menuBtn");function set(o){w.classList.toggle("open",o);b.setAttribute("aria-expanded",o)}b.addEventListener("click",function(){set(!w.classList.contains("open"))});document.addEventListener("click",function(e){if(!w.contains(e.target)||e.target.closest("#tabs button"))set(false)},true);document.addEventListener("keydown",function(e){if(e.key==="Escape")set(false)})})()</script>
+  <input class="search" id="q" type="search" placeholder="Search the store" aria-label="Search">
+  <button class="hbtn" id="codeBtn">Redeem code</button>
+  <button class="hbtn sup" id="supBtn">💬 Support</button>
+  <button class="admin" id="adminBtn">⚙ Admin</button>
+  <div class="coins" id="bankPill" role="button" tabindex="0" title="The Bank: open it to pay out coins" style="display:none;cursor:pointer"><span aria-hidden="true">🏦</span><span id="bankBal"></span></div>
+  <div class="coins"><i class="c"></i><span id="bal"></span></div>
+</header>
+<main id="main"></main>
+<button class="supfab" id="supFab" aria-label="Contact support"><span aria-hidden="true">💬</span> Need help?</button>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mn">
+  <div class="box"><div class="view" id="mview"><canvas id="mcv"></canvas><button class="x" id="mx" aria-label="Close">✕</button></div>
+  <div class="info"><span class="pill" id="mr"></span><h3 id="mn"></h3><p id="md"></p><ul id="mp"></ul>
+    <div class="bp" id="mb"></div><div class="acts"><button class="btn dark" id="mtry">Try on</button><button class="btn dark" id="mgift">Gift</button><button class="btn" id="mbuy"></button></div></div></div>
+</div>
+<div class="modal" id="sm" role="dialog" aria-modal="true" aria-labelledby="smt"><div class="cbox supbox"><h3 id="smt">Contact support</h3>
+<small>Tell us what’s wrong and a moderator will get back to you.</small>
+<label>Alpha Account username (required)<input id="smu" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your Alpha Account name" aria-required="true"><small id="smuh"></small></label>
+<label>What do you need help with?<select id="smc"><option>Purchase or missing item</option><option>Refund request</option><option>Code not working</option><option>Payment or coins problem</option><option>Report a player</option><option>Bug or technical issue</option><option>Other</option></select></label>
+<label>Related item (optional)<select id="smi"></select></label>
+<label>Describe the problem<textarea id="smx" maxlength="1000" placeholder="What happened? Include anything that helps us find it."></textarea></label>
+<div class="acts"><button class="btn dark" id="smno">Cancel</button><button class="btn" id="smok">Send to support</button></div></div></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="gm" role="dialog" aria-modal="true" aria-labelledby="gmt"><div class="cbox"><h3 id="gmt">Gift <span id="gmn"></span></h3><input id="gin" placeholder="Friend’s Alpha Account" aria-label="Friend’s Alpha Account" style="text-transform:none;letter-spacing:0"><div class="acts"><button class="btn dark" id="gno">Cancel</button><button class="btn" id="gok">Send gift</button></div></div></div>
+<div class="modal" id="rm" role="dialog" aria-modal="true" aria-labelledby="rmt"><div class="cbox"><h3 id="rmt">Redeem code</h3><input id="rin" placeholder="Enter your code" aria-label="Code"><div class="acts"><button class="btn dark" id="rno">Cancel</button><button class="btn" id="rok">Redeem</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/skinview3d@3.0.1/bundles/skinview3d.bundle.js"></script>
+<script>
+/* ===== Pixel-art: skin en capes worden in code getekend (vervang door echte PNG's) ===== */
+function cvs(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
+function rnd(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function px(x,c,X,Y,W,H,col,v=14,r=Math.random){const n=parseInt(col.slice(1),16);for(let i=0;i<W;i++)for(let j=0;j<H;j++){const d=(r()-.5)*v;x.fillStyle=`rgb(${(n>>16)+d|0},${(n>>8&255)+d|0},${(n&255)+d|0})`;x.fillRect(X+i,Y+j,1,1)}}
+function makeSkin(){const c=cvs(64,64),x=c.getContext("2d"),r=rnd(7),P=(...a)=>px(x,c,...a,14,r);
+ P(0,0,32,16,"#c99a76");P(8,0,8,8,"#3a2a20");P(0,8,32,2,"#3a2a20");P(24,8,8,7,"#3a2a20");
+ x.fillStyle="#fff";x.fillRect(9,12,1,1);x.fillRect(14,12,1,1);x.fillStyle="#2a4a8f";x.fillRect(10,12,1,1);x.fillRect(13,12,1,1);x.fillStyle="#8a5a44";x.fillRect(11,14,2,1);
+ P(16,16,24,16,"#1f2a44");P(16,30,24,2,"#ffb02e");P(40,16,16,16,"#c99a76");P(40,16,16,8,"#1f2a44");P(32,48,16,16,"#c99a76");P(32,48,16,8,"#1f2a44");
+ P(0,16,16,16,"#262a33");P(0,29,16,3,"#15171c");P(16,48,16,16,"#262a33");P(16,61,16,3,"#15171c");return c}
+function makeCape(a,b,t){const c=cvs(64,32),x=c.getContext("2d"),r=rnd(a.length*31+3);
+ for(let y=0;y<32;y++){const k=y/31,m=(i)=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,"0");px(x,c,0,y,64,1,"#"+m(1)+m(3)+m(5),12,r)}
+ [[1,1],[12,1]].forEach(([X,Y])=>{x.fillStyle=t;x.fillRect(X,Y,10,1);x.fillRect(X,Y+15,10,1);x.fillRect(X,Y,1,16);x.fillRect(X+9,Y,1,16);
+  [[4,5],[5,5],[3,6],[6,6],[2,7],[7,7],[3,8],[6,8],[4,9],[5,9],[4,7],[5,7],[4,8],[5,8]].forEach(([i,j])=>x.fillRect(X+i,Y+j,1,1))});
+ x.fillStyle=t;for(let i=22;i<46;i+=3)x.fillRect(i,20,2,1);return c}
+function thumb(c){const s=c.width/64,t=cvs(10*s,16*s);t.getContext("2d").drawImage(c,s,s,10*s,16*s,0,0,10*s,16*s);return t.toDataURL()}
+/* Wings: losse cosmetic achter de cape, pixel-art per vleugel */
+function makeWings(a,b,t){const c=cvs(32,24),x=c.getContext("2d"),r=rnd(a.length*17+parseInt(b.slice(1,3),16));
+ const mix=k=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,"0")).join("");
+ for(let X=0;X<32;X++){const top=Math.round(7-7*Math.pow(X/31,.75)),bot=Math.round(21-X*.38-(X%5)*1.1);
+  for(let Y=top;Y<=bot;Y++){const edge=Y<=top+1||X===31;px(x,c,X,Y,1,1,edge?t:mix(Math.min(1,(Y-top)/(bot-top+1)*.6+X/31*.3+(X%5===4?.15:0))),12,r)}}return c}
+function wthumb(w){const t=cvs(66,24),x=t.getContext("2d");x.drawImage(w,34,0);x.save();x.scale(-1,1);x.drawImage(w,-32,0);x.restore();return t.toDataURL()}
+function texFor(i){if(i.layer||i.pic){customTex(i);return}if(i.cat==="wings"){i.wcv=makeWings(...i.cape);i.img=wthumb(i.wcv);i.tex=null}else if(i.capeFrames&&i.capeFrames.length){i.wcv=null;i.tex=i.tex||cvs(64,32);let ok=0;const ims=i.capeFrames.map(src=>{const im=new Image();im.crossOrigin="anonymous";
+  im.onload=()=>{if(++ok<ims.length)return;const W=ims[0].naturalWidth,c=cvs(W,W/2);c.getContext("2d").drawImage(ims[0],0,0,W,W/2);i.frameImgs=ims;i.sheet=null;i.frames=ims.length;i.tex=c;i.img=thumb(c);if(tab==="admin")admin();else draw()};im.src=src;return im})}
+ else if(i.capeImg){const im=new Image();i.wcv=null;i.tex=i.tex||cvs(64,32);
+  im.onload=()=>{const W=im.naturalWidth,H=im.naturalHeight,old=W*17===H*22,fh=old?H:W/2,c=cvs(W,fh);c.getContext("2d").drawImage(im,0,0,W,fh,0,0,W,fh);i.sheet=im;i.frameImgs=null;i.frames=old?1:Math.max(1,Math.round(H/fh));i.tex=c;i.img=old?i.capeImg:thumb(c);if(tab==="admin")admin();else draw()};im.src=i.capeImg}else if(i.cape){i.tex=makeCape(...i.cape);i.img=thumb(i.tex);i.wcv=null}}
+
+/* ===== Items ===== */
+const RN={common:"Common",rare:"Rare",epic:"Epic",legendary:"Legendary",mythic:"Mythic"};
+const CATS={shop:"Shop",capes:"Capes",wings:"Wings",emotes:"Emotes",ranks:"Ranks",modules:"Modules"};
+const I=[
+ ["cape_alpha","capes","Alpha Cape","mythic",3200,"The official AlphaClient cape with a golden emblem.",["#3b1c8f","#12082e","#ffc740"]],
+ ["cape_ember","capes","Ember Cape","epic",1500,"Deep red fading into glowing orange.",["#7a1a12","#ff7a2e","#ffd27a"]],
+ ["cape_glacier","capes","Glacier Cape","rare",1100,"Ice blue with a white trim.",["#bfe3ff","#3a7fc0","#ffffff"]],
+ ["cape_sakura","capes","Sakura Cape","epic",1600,"Soft pink with a cherry blossom emblem.",["#ffd1e3","#e2558f","#fff4f8"]],
+ ["cape_verdant","capes","Verdant Cape","rare",1000,"Forest green with a golden accent.",["#1f6b3a","#0c2a17","#d8c26a"]],
+ ["cape_midnight","capes","Midnight Cape","common",500,"Clean, dark and understated.",["#2a2f45","#0e1020","#7f88b3"]],
+ ["wings_phoenix","wings","Phoenix Wings","legendary",2800,"Fiery wings you wear together with a cape.",["#ffb12e","#b8360c","#fff0b3"]],
+ ["wings_void","wings","Void Wings","epic",2000,"Deep purple wings with a dark glow.",["#5a1fa8","#100526","#c9a2ff"]],
+ ["wings_frost","wings","Frost Wings","rare",1300,"Ice blue wings with white edges.",["#d7f0ff","#4b8fc7","#ffffff"]],
+ ["emote_walk","emotes","Walk","common",200,"A relaxed walking animation in the lobby.",null,"Walking"],
+ ["emote_run","emotes","Sprint","rare",450,"Show everyone you’re in a hurry.",null,"Running"],
+ ["emote_fly","emotes","Fly","legendary",1200,"Glide through the lobby. Looks best with wings.",null,"Flying"],
+ ["rank_vip","ranks","Scout","rare",2500,"Your first step up. Make your name stand out.",null,null,"[SCOUT]",["Colored name","1 extra cosmetic slot"]],
+ ["rank_mvp","ranks","Rogue","epic",5000,"For players who show up every day.",null,null,"[ROGUE]",["Everything in Scout","Custom chat prefix","2 extra cosmetic slots"]],
+ ["rank_elite","ranks","Elite","epic",10000,"Stand above the crowd.",null,null,"[ELITE]",["Everything in Rogue","3 extra cosmetic slots"]],
+ ["rank_legend","ranks","Alpha","legendary",20000,"One of the top ranks in AlphaClient.",null,null,"[ALPHA]",["Everything in Elite","Animated name"]],
+ ["rank_alphaplus","ranks","Alpha+","mythic",35000,"The highest rank in AlphaClient.",null,null,"[ALPHA+]",["Everything in Alpha","Early access to new cosmetics"]],
+ ["mod_keystrokes","modules","Keystrokes","common",300,"Shows your keystrokes and mouse clicks."],
+ ["mod_cps","modules","CPS Counter","common",250,"Clicks per second, left and right separately."],
+ ["mod_zoom","modules","Zoom","rare",400,"Smooth zoom with your scroll wheel."],
+ ["mod_fps","modules","FPS Boost","epic",900,"Higher, more stable frame rate."],
+ ["mod_waypoints","modules","Waypoints","rare",500,"Mark and share locations in the world."]
+].map(([id,cat,name,rar,price,desc,cape,anim,prefix,perks])=>({id,cat,name,rar,price,desc,cape,anim,prefix,perks}));
+I.forEach(i=>{if(i.cape)texFor(i)});
+const BUNDLE={id:"bundle_phoenix",name:"Phoenix Bundle",desc:"Phoenix Wings, Ember Cape and the Fly emote in one pack.",items:["wings_phoenix","cape_ember","emote_fly"],price:4000};
+const CFG={dailyMode:"auto",dailyCount:6,daily:[],theme:"nacht",accent:null,rewards:{on:true,days:[100,150,200,250,300,400,750]}};
+/* Thema's: achtergrond, panelen, randen, tekst, gedempte tekst, accent */
+const THEMES={
+ nacht:{n:"Midnight blue",c:["#0c0e1a","#131629","#252a47","#f4f5ff","#9097bf","#4f8cff"]},
+ grafiet:{n:"Graphite and gold",c:["#121315","#1a1c1f","#2b2e33","#f2f1ee","#8f939a","#e2b865"]},
+ bordeaux:{n:"Bordeaux",c:["#150b0f","#1f1116","#3a1e28","#fbeff2","#b38f9a","#ff5470"]},
+ smaragd:{n:"Emerald",c:["#08130f","#0f1d18","#1f3a30","#ecf8f2","#8fb3a4","#2ed39a"]},
+ oceaan:{n:"Ocean",c:["#071219","#0d1c26","#1c3646","#eaf6fb","#8eb0c0","#22c3e6"]},
+ paars:{n:"Amethyst",c:["#0f0a18","#181024","#2e2142","#f5effc","#a595bd","#a66bff"]},
+ zwart:{n:"Pure black",c:["#080808","#121212","#262626","#f5f5f5","#8f8f8f","#ffffff"]},
+ robijn:{n:"Ruby",c:["#140709","#1f0c10","#3d1a20","#fdeef0","#b8939a","#ff3b4f"]},
+ zonsondergang:{n:"Sunset",c:["#170c0a","#221310","#41251e","#fff1ea","#c09d90","#ff7a3c"]},
+ koper:{n:"Copper",c:["#14100c","#1e1813","#3a2e24","#f8efe6","#ad9c8b","#d98a4e"]},
+ citrus:{n:"Citrus",c:["#0f120a","#171b10","#2e3520","#f5f9ea","#a2ab8a","#c6f03a"]},
+ bos:{n:"Forest",c:["#0a110b","#111a12","#233425","#eef6ef","#93a996","#5cc96a"]},
+ turkoois:{n:"Turquoise",c:["#061413","#0c1f1d","#1b3b38","#e9f8f6","#8cb3ae","#1fd1c1"]},
+ ijs:{n:"Ice",c:["#0b1118","#121b25","#243445","#eef5fc","#94a7ba","#9fd8ff"]},
+ kobalt:{n:"Cobalt",c:["#070b1c","#0d1430","#1d2a58","#edf1ff","#8e9ac4","#3d6bff"]},
+ lavendel:{n:"Lavender",c:["#110f19","#1a1726","#322c47","#f4f1fc","#a49fbb","#b9a2ff"]},
+ neonroze:{n:"Neon pink",c:["#130811","#1e0d1b","#3c1a36","#fdeefa","#bb92b4","#ff4fd8"]},
+ koraal:{n:"Coral",c:["#150c0c","#201313","#3f2525","#fff0ee","#bd9c98","#ff6f61"]},
+ staal:{n:"Steel",c:["#0e1114","#161a1f","#2a3139","#eef1f4","#929ba6","#7fa3c4"]},
+ zonsondergang:{n:"Sunset",c:["#160d0a","#211410","#3d2620","#fff3ec","#bf9d8f","#ff8a3d"]},
+ kers:{n:"Kersenrood",c:["#140808","#1f0e0e","#3d1c1c","#fff0f0","#bf9292","#ff3b47"]},
+ roze:{n:"Roze nacht",c:["#150a12","#20111b","#3d2135","#fff0f8","#bf93ad","#ff5fb8"]},
+ koraal:{n:"Coral",c:["#140c0d","#1f1314","#3b2527","#fff3f2","#bfa09d","#ff7a6b"]},
+ lava:{n:"Lava",c:["#120806","#1d0e0a","#3a1d14","#fff1ea","#bf9585","#ff5a1f"]},
+ zand:{n:"Woestijn",c:["#14110b","#1e1a12","#3a3324","#fbf6ea","#b5aa8f","#e8c170"]},
+ bos:{n:"Bosgroen",c:["#0b120a","#121c10","#24361f","#f0f8ec","#99b090","#7fd14b"]},
+ mint:{n:"Mint",c:["#081311","#0e1d1a","#1e3a34","#ecfaf6","#8fb5ab","#5ef0c8"]},
+ ijs:{n:"IJsblauw",c:["#0a1016","#111a22","#223442","#f0f7fc","#95aabb","#8fd3ff"]},
+ koningsblauw:{n:"Koningsblauw",c:["#080b1a","#0e1328","#1d2650","#eef1ff","#8f98c4","#3d63ff"]},
+ neon:{n:"Neon",c:["#07080d","#0d0f18","#1d2236","#f2f6ff","#8a92b5","#00f0ff"]},
+ staal:{n:"Steel",c:["#0e1013","#16191d","#2a2f36","#eef1f5","#939aa5","#9fb4cc"]},
+ middernacht:{n:"Middernacht",c:["#050507","#0c0c10","#1f1f26","#f4f4f7","#8b8b96","#ffffff"]}
+};
+function applyTheme(){const t=THEMES[xSeasonTheme()||CFG.theme]||THEMES.nacht,r=document.documentElement.style;["bg","bg2","line","text","muted","acc"].forEach((k,i)=>r.setProperty("--"+k,t.c[i]));if(CFG.accent&&!xSeasonTheme())r.setProperty("--acc",CFG.accent)}
+applyTheme();
+const byId=id=>I.find(i=>i.id===id),SKIN=makeSkin();
+
+/* ===== Tauri: get_store_state -> {balance, owned, equipped, username}; purchase({id}) -> bool; equipping happens in game ===== */
+const TAURI=window.__TAURI__||(window.parent!==window&&window.parent.__TAURI__),T=TAURI&&(TAURI.core||TAURI.tauri),call=(c,a)=>T?T.invoke(c,a):Promise.resolve(null);
+/* admin: komt uit get_store_state (is_admin). In de demo staat hij aan zodat je de knop ziet. */
+const S={bal:0,owned:new Set(),eq:{},user:"AlphaPlayer",admin:!T,streak:0,claimed:false};
+let tab="shop",cur=null;
+const $=id=>document.getElementById(id),n=v=>v.toLocaleString("en-US"),slot=i=>i.cat==="capes"?"cape":i.cat==="wings"?"wings":i.cat==="emotes"?"emote":i.cat==="ranks"?"rank":CCAT()[i.cat]?"c_"+i.cat:null;
+
+/* ===== 3D-viewers ===== */
+function viewer(canvas){const v=new skinview3d.SkinViewer({canvas,width:400,height:400,skin:SKIN});v.pixelRatio=Math.min(3,Math.max(2,devicePixelRatio||1));v.zoom=.66;v.fov=30;v.autoRotate=true;v.autoRotateSpeed=.6;v.controls.enableZoom=false;v.animation=new skinview3d.IdleAnimation();studio(v);return v}
+/* preview only: lift near-black skin pixels and add side light, so dark skins keep their shape */
+function liftDark(src){try{const c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let k=0;k<p.length;k+=4){const m=Math.max(p[k],p[k+1],p[k+2]);if(p[k+3]&&m<70){const u=(70-m)*.6;p[k]+=u*.9;p[k+1]+=u*.9;p[k+2]+=u*1.1}}x.putImageData(d,0,0);return c}catch(e){return src}}
+function studio(v){const load=v.loadSkin.bind(v);v.loadSkin=(src,o)=>load(src&&src.width&&src.getContext!==undefined||src instanceof HTMLImageElement?liftDark(src):src,o);v.loadSkin(SKIN);v.globalLight.intensity*=.64;const l=v.cameraLight;l.decay=0;l.intensity=1.15;l.position.set(22,18,0)}
+function fit(v,c){const r=c.parentElement.getBoundingClientRect();v.setSize(r.width,r.height)}
+function look(v,list,focus){const L={};list.forEach(id=>{const i=byId(id);if(i&&slot(i))L[slot(i)]=i});
+ const fc=focus&&focus.cat==="capes"?focus:L.cape,fw=focus&&focus.cat==="wings"?focus:L.wings;v._cape=fc||null;v._cf=-1;fc?v.loadCape(fc.tex,{backEquipment:"cape"}):v.loadCape(null);setWings(v,fw);v.zoom=fw?.55:.66;skinLayers(v,L);
+ pose(v.playerObject,P0);v.animation=animFor(L.emote);
+ try{v.nameTag=null;const box=v.canvas.parentElement;let t=box.querySelector(".ptag");if(!t){t=document.createElement("span");t.className="ptag";box.appendChild(t)}t.textContent=(L.rank?L.rank.prefix+" ":"")+S.user}catch(e){}}
+let hv=null,mv=null;
+function setWings(v,it){const body=v.playerObject.skin.body;if(v._w){body.remove(v._w[0]);body.remove(v._w[1]);v._w=null}if(!it||!it.wcv)return;
+ const ref=v.playerObject.skin.head.innerLayer,Mesh=ref.constructor,Geo=ref.geometry.constructor,Mat=ref.material.constructor,src=ref.material.map,t=new src.constructor(it.wcv);
+ t.magFilter=t.minFilter=1003;if(src.colorSpace)t.colorSpace=src.colorSpace;t.needsUpdate=true;
+ const mk=s=>{const p=new Mesh(new Geo(.01,.01,.01),new Mat({visible:false}));p.position.set(s*1.5,3,-3.6);
+  const face=new Mat({map:t,transparent:true,alphaTest:.5,side:2}),none=new Mat({visible:false}),m=new Mesh(new Geo(20,15,.4),[none,none,none,none,face,face]);/* box edge faces hidden: they drew an outline of the PNG */m.position.set(s*10,-2.5,0);if(s<0)m.scale.x=-1;p.add(m);p.userData.s=s;body.add(p);return p};
+ v._w=[mk(-1),mk(1)]}
+(function flap(t){const a=.5+Math.sin((t||0)/1000*2)*.12;[hv,mv].forEach(v=>{if(v&&v._w)v._w.forEach(p=>{p.rotation.y=p.userData.s*a;p.rotation.z=p.userData.s*.22})});requestAnimationFrame(flap)})();
+
+/* ===== UI ===== */
+const daySeed=()=>{const d=new Date();return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()};
+function daily(){if(CFG.dailyMode==="manual")return CFG.daily.map(id=>byId(id)).filter(i=>i&&vis(i));const r=rnd(daySeed()),pool=I.filter(i=>(["capes","wings","emotes"].includes(i.cat)||CCAT()[i.cat])&&vis(i)).slice();for(let k=pool.length-1;k>0;k--){const j=Math.floor(r()*(k+1));[pool[k],pool[j]]=[pool[j],pool[k]]}return pool.slice(0,CFG.dailyCount)}
+function art(i){return i.img?`<img src="${i.img}" alt="">`:i.prefix?`<span class="tagp">${i.prefix}</span>`:`<span class="em">${i.name}</span>`}
+function card(i){return `<button class="card" data-id="${i.id}"><div class="art" style="background:var(--${i.rar})"><span class="badge">${RN[i.rar]}</span>${i.isnew?'<span class="nbadge">New</span>':""}${i.frames>1?'<span class="nbadge" style="left:auto;right:10px;background:var(--acc);color:#fff">Animated</span>':""}${S.owned.has(i.id)?'<span class="owned">Owned</span>':eff(i)<i.price?`<span class="sbadge">-${salePct(i)}%</span>`:""}${art(i)}</div><div class="meta"><b>${i.name}</b>${priceHtml(i)}${i.until?`<span class="until">${left(i.until)} left</span>`:""}${stockHtml(i)}</div></button>`}
+function grid(list){return list.length?`<div class="grid">${list.map(card).join("")}</div>`:`<p class="empty">Nothing found. Try a different search.</p>`}
+function draw(){
+ $("bal").textContent=n(S.bal);if(typeof xBankPill==="function")xBankPill();
+ $("tabs").innerHTML=Object.entries(CATS).filter(([k])=>k==="shop"||!UI().hideTabs.includes(k)).map(([k,v])=>`<button data-t="${k}" class="${k===tab?"on":""}">${v}</button>`).join("");
+ const q=$("q").value.trim().toLowerCase(),M=$("main");
+ if(hv){hv.dispose();hv=null}
+ if(q){M.innerHTML=`<div class="sec"><h2>Results</h2></div>`+grid(I.filter(i=>i.name.toLowerCase().includes(q)&&vis(i)));return}
+ if(tab==="admin"){admin();return}
+ if(xMaintOn()&&!S.admin){M.innerHTML=`<div class="closed"><h2>Store closed</h2><p>${esc(CFG.maint.msg||"We’ll be back soon.")}</p></div>`;return}
+ if(tab==="shop"){syncFeatured();
+  const full=BUNDLE.items.filter(byId).reduce((s,id)=>s+byId(id).price,0),has=BUNDLE.items.every(id=>S.owned.has(id));
+  M.innerHTML=`${noticeHtml()}<section class="hero" data-sec="bundle" style="${heroBg()}"><div class="txt"><span class="pill">Featured bundle${full>BUNDLE.price?" · "+Math.round((1-BUNDLE.price/full)*100)+"% off":""}</span><h1>${BUNDLE.name}</h1><p>${esc(BUNDLE.desc)}</p>
+   <div class="buyrow"><button class="btn" id="hb" ${has||S.bal<BUNDLE.price?"disabled":""}>${has?"Owned":"Buy"}</button><span class="price" style="color:#fff"><i class="c"></i>${n(BUNDLE.price)} <span class="old">${n(full)}</span></span></div></div><div><canvas id="hcv"></canvas></div></section><div data-sec="bundles">${bundlesHtml()}</div>
+   <div data-sec="daily"><div class="sec"><h2>${esc(UI().titles.daily)}</h2><span id="timer"></span></div>${grid(daily())}</div>
+   <div data-sec="rewards">${rewardsHtml()}</div><div data-sec="ranks"><div class="sec"><h2>${esc(UI().titles.ranks)}</h2></div>${grid(I.filter(i=>i.cat==="ranks"&&vis(i)))}</div>`;
+  layoutShop($("main"));hv=viewer($("hcv"));fit(hv,$("hcv"));look(hv,BUNDLE.items);tick();
+  $("hb").onclick=()=>buyB(BUNDLE.id);return}
+ const list=I.filter(i=>i.cat===tab&&vis(i));
+ M.innerHTML=`<div class="sec"><h2>${CATS[tab]}</h2><span>${list.length} items</span></div>`+(tab==="modules"
+  ?`<div class="rows">${list.map(i=>`<button class="row" data-id="${i.id}"><div><b>${i.name}</b><small>${i.desc}</small></div>${S.owned.has(i.id)?'<span class="price">Activated</span>':priceHtml(i)}</button>`).join("")}</div>`:grid(list));
+}
+function tick(){const e=$("timer");if(!e)return;const d=new Date(),m=new Date(d);m.setHours(24,0,0,0);const s=Math.floor((m-d)/1000);e.textContent="Refreshes in "+[s/3600,s/60%60,s%60].map(v=>String(Math.floor(v)).padStart(2,"0")).join(":")}
+setInterval(tick,1000);
+
+function open(i){cur=i;$("modal").classList.add("show");$("mview").style.background=`var(--${i.rar})`;
+ $("mr").textContent=RN[i.rar]+" · "+CATS[i.cat];$("mn").textContent=i.name;$("md").textContent=i.desc;$("mp").innerHTML=(i.perks||[]).map(p=>`<li>${p}</li>`).join("");
+ if(!mv)mv=viewer($("mcv"));fit(mv,$("mcv"));look(mv,[...Object.values(S.eq),i.id],i);$("mtry").style.display=slot(i)?"":"none";$("mgift").style.display=CFG.gifting&&!soldOut(i)?"":"none";fillBuy();$("mx").focus()}
+function fillBuy(){const i=cur,own=S.owned.has(i.id),b=$("mbuy"),s=slot(i);
+ $("mb").innerHTML=own?"Owned":`<i class="c"></i>${n(eff(i))}${eff(i)<i.price?` <span class="old" style="font-size:1rem;color:var(--muted)">${n(i.price)}</span>`:""}`;b.disabled=false;
+ if(own){if(!s){b.textContent="Activated";b.disabled=true}else {b.textContent="Equip in game";b.disabled=true}}
+ else if(soldOut(i)){b.textContent="Sold out";b.disabled=true}else if(S.bal<eff(i)){b.textContent=`${n(eff(i)-S.bal)} more needed`;b.disabled=true}else b.textContent="Buy"}
+function shut(){$("modal").classList.remove("show");cur=null}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("show"),2200)}
+async function buy(ids,price,label){const ok=T?await call("purchase",{id:ids.length>1?BUNDLE.id:ids[0]}):true;
+ if(!ok){toast("Purchase failed. Check your balance and try again.");return false}
+ S.bal-=price;PUR.unshift({player:S.user,itemId:ids[0],name:label,cat:(byId(ids[0])||{}).cat,price,at:new Date().toISOString()});ids.forEach(id=>S.owned.add(id));toast(label+" bought");return true}
+async function buyBundle(){try{await buy(BUNDLE.items.filter(id=>!S.owned.has(id)),BUNDLE.price,BUNDLE.name)}catch(e){toast("No connection to the launcher.")}draw()}
+$("mbuy").onclick=async()=>{const i=cur,s=slot(i);$("mbuy").disabled=true;
+ try{if(!S.owned.has(i.id))await buy([i.id],eff(i),i.name)}
+ catch(e){toast("No connection to the launcher.")}
+ look(mv,Object.values(S.eq).concat(S.eq[s]?[]:[]));fillBuy();draw()};
+$("mtry").onclick=()=>look(mv,[...Object.values(S.eq).filter(id=>slot(byId(id))!==slot(cur)),cur.id],cur);
+$("mx").onclick=shut;$("modal").onclick=e=>{if(e.target.id==="modal")shut()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
+document.addEventListener("click",e=>{const t=e.target.closest("[data-t]"),c=e.target.closest("[data-id]");if(t){tab=t.dataset.t;$("q").value="";draw()}else if(c)open(byId(c.dataset.id))});
+$("q").oninput=draw;
+addEventListener("resize",()=>{if(hv)fit(hv,$("hcv"));if(mv&&cur)fit(mv,$("mcv"))});
+(async()=>{try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);S.user=s.username||S.user;S.admin=!!s.is_admin;S.founder=!!s.is_admin&&s.is_founder!==false;S.perms=Array.isArray(s.permissions)?s.permissions:null;S.role=s.role==="designer"?"developer":(s.role||null);S.streak=s.streak||0;S.claimed=!!s.claimed_today;if(s.config)applyConfig(s.config);(s.equipped||[]).forEach(id=>{const i=byId(id);if(i&&slot(i))S.eq[slot(i)]=id})}}catch(e){}applyUI();const st=UI().start;if(st&&CATS[st])tab=st;draw()})();
+/* ===== Admin: store beheren. Publiceren roept save_store_config({config}) aan; get_store_state mag config teruggeven ===== */
+let aTab="items",editId=null,delId=null,unsaved=false;
+const RARS=Object.keys(RN),ACATS=["capes","wings","emotes","ranks","modules"];
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function opt(l,v,lab=x=>x){return l.map(k=>`<option value="${k}" ${k===v?"selected":""}>${lab(k)}</option>`).join("")}
+function checks(l,sel){return l.map(i=>`<label class="ck"><input type="checkbox" value="${i.id}" ${sel.includes(i.id)?"checked":""}>${esc(i.name)}</label>`).join("")}
+function applyConfig(c){if(c.items){I.length=0;c.items.forEach(i=>{texFor(i);I.push(i)})}if(c.bundle)Object.assign(BUNDLE,c.bundle);if(c.daily)Object.assign(CFG,c.daily);applyTheme();registerCats();applyUI()}
+function form(e){const c=e.cape||["#444466","#111122","#ffc740"];return `<div class="form" id="f">
+ <label>Name<input name="name" value="${esc(e.name)}"></label><label>Category<select name="cat">${opt(ACATS,e.cat,k=>CATS[k])}</select></label>
+ <label>Rarity<select name="rar">${opt(RARS,e.rar,k=>RN[k])}</select></label><label>Price (AlphaCoins)<input name="price" type="number" min="0" value="${e.price}"></label>
+ <label class="full">Description<input name="desc" value="${esc(e.desc)}"></label>
+ <label class="full">Image for a custom category (skin layer: 64×64 PNG, image only: any PNG)${e.layer||e.pic?" · currently set":""}<input name="layerimg" type="file" accept="image/png"></label>
+ <label class="full">Custom cape image (one PNG, a sprite sheet, or select all frame PNGs at once)${e.capeImg||e.capeFrames?" · currently set"+(e.frames>1?" ("+e.frames+" frames)":""):""}<input name="capeimg" type="file" accept="image/png" multiple></label><label class="full">Or frame URLs from Supabase Storage (one per line, in order)<textarea name="furls" style="min-height:80px" placeholder="https://…/frame_01.png">${esc((e.capeFrames||[]).filter(u=>/^https?:/.test(u)).join("\n"))}</textarea></label>${e.capeImg||e.capeFrames?`<label class="ck full"><input type="checkbox" name="capedel">Remove custom image and use the colors below</label>`:""}
+ <label>Animated cape speed (frames per second)<input name="fps" type="number" min="1" max="30" value="${e.fps||8}"></label>
+ <label>Top color (capes/wings)<input name="c1" type="color" value="${c[0]}"></label><label>Bottom color<input name="c2" type="color" value="${c[1]}"></label><label>Trim and emblem<input name="c3" type="color" value="${c[2]}"></label>
+ <label>Animation (emotes)<select name="anim">${opt(["Walking","Running","Flying",...Object.keys(PRESETS)],typeof e.anim==="string"?e.anim:"",k=>({Walking:"Walk",Running:"Sprint",Flying:"Fly"})[k]||k)}</select></label>
+ <label>Prefix (ranks)<input name="prefix" value="${esc(e.prefix)}" placeholder="[VIP]"></label><label class="full" style="grid-column:2/-1">Perks (ranks, comma separated)<input name="perks" value="${esc((e.perks||[]).join(", "))}"></label>
+ <label class="full">Limited stock (empty = unlimited)<input name="stock" type="number" min="1" value="${e.stock||""}" placeholder="E.g. 100"></label><label class="ck" style="grid-column:1/2"><input type="checkbox" name="hidden" ${e.hidden?"checked":""}>Hide in the store</label><label class="ck" style="grid-column:2/3"><input type="checkbox" name="isnew" ${e.isnew?"checked":""}>Show “New” label</label><label style="grid-column:3/-1">Available until (empty = always)<input name="until" type="datetime-local" value="${e.until||""}"></label>
+ <div class="full fa"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn" data-a="save">Save item</button></div></div>`}
+function admin(){
+ const _at=document.querySelector(".atabs"),_sx=_at?_at.scrollLeft:0,_sxs=[...document.querySelectorAll("#main .atabs,main .atabs,.atabs")].map(e=>e.scrollLeft),_sy=admin._t===aTab?$("main").scrollTop:0;admin._t=aTab;
+ if(av){av.dispose();av=null}const tabs={...(window.XNEW||{}),dash:"Dashboard",items:"Items",cats:"Categories",stats:"Statistics",insights:"Insights",calendar:"Calendar",catalog:"Catalog map",customers:"Customers",seasons:"Seasons",maintenance:"Maintenance",staff:"Staff",integrations:"Integrations",system:"System",prefs:"Preferences",economy:"Economy",...(S.founder?{bank:"Bank"}:{}),history:"Purchases",emotes:"Emotes",bundle:"Bundles",daily:"Daily shop",rewards:"Rewards",order:"Order",sales:"Sales",pricing:"Pricing",events:"Events",drops:"Drops",players:"Players",mod:"Moderation"+zmBadge(),codes:"Codes",notice:"Announcement",look:"Theme",ui:"Layout",log:"Activity log",audit:"Audit"+xAuditBadge(),changes:"Changes"+xChgBadge(),backup:"Backup",export:"Export",versions:"Versions",settings:"Settings"};let body="";
+ if(aTab==="items"){const e=editId==="new"?{cat:"capes",name:"",rar:"common",price:500,desc:""}:editId?byId(editId):null;
+  body=`<div class="sec"><h2>Items</h2><button class="btn" data-a="new">New item</button></div>${e?form(e):""}<div class="tbl">${I.map(i=>`<div class="tr"><span class="sw" style="background:var(--${i.rar})"></span><b>${esc(i.name)}${i.hidden?' <small style="color:var(--muted);font-weight:400">· hidden</small>':""}</b><span>${CATS[i.cat]}</span><span>${RN[i.rar]}</span><span>${n(i.price)}</span><button data-a="edit" data-k="${i.id}">Edit</button>${delId===i.id?`<button class="del" data-a="delok" data-k="${i.id}">Are you sure?</button>`:`<button class="del" data-a="del" data-k="${i.id}">Delete</button>`}</div>`).join("")}</div>`}
+ if(aTab==="bundle"){const full=BUNDLE.items.filter(byId).reduce((s,id)=>s+byId(id).price,0);
+  body=`<div class="form" id="f"><label class="full" style="grid-column:1/3">Name<input name="bn" value="${esc(BUNDLE.name)}"></label><label>Bundle price<input name="bp" type="number" min="0" value="${BUNDLE.price}"></label><label>Separate price total<input value="${n(full)}" disabled></label>
+  <label class="full">Description<input name="bd" value="${esc(BUNDLE.desc)}"></label><div class="full"><span class="lab">Items in the bundle</span><div class="checks">${checks(I.filter(i=>slot(i)&&i.cat!=="ranks"),BUNDLE.items)}</div></div>
+  <div class="full fa"><button class="btn" data-a="savebundle">Save bundle</button></div></div>`}
+ if(aTab==="settings")body=settingsBody();
+ if(aTab==="events")body=eventsBody();if(aTab==="versions")body=versionsBody();
+ if(aTab==="dash")body=dashBody();if(aTab==="items")body=itemsBody();
+ if(aTab==="bundle")body=bundlesBody();
+ if(aTab==="ui")body=uiBody();
+ if(aTab==="cats")body=catsBody();
+ if(aTab==="rewards")body=rewardsBody();if(aTab==="order")body=orderBody();
+ if(aTab==="log")body=logBody();if(aTab==="backup")body=backupBody();
+ if(aTab==="stats")body=statsBody();if(aTab==="history")body=historyBody();if(aTab==="notice")body=noticeBody();
+ if(aTab==="players")body=playersBody();if(aTab==="sales")body=salesBody();if(aTab==="codes")body=codesBody();
+ if(aTab==="look")body=lookBody();
+ if(aTab==="emotes")body=emoteBody();
+ if(aTab==="daily")body=`<div class="form" id="f"><label style="grid-column:1/3">Mode<select name="mode">${opt(["auto","manual"],CFG.dailyMode,k=>k==="auto"?"Automatic, different items every day":"Pick manually")}</select></label><label>Number of items (automatic)<input name="count" type="number" min="1" max="12" value="${CFG.dailyCount}"></label>
+  <div class="full"><span class="lab">Items when picking manually</span><div class="checks">${checks(I.filter(i=>["capes","wings","emotes"].includes(i.cat)||CCAT()[i.cat]),CFG.daily)}</div></div><div class="full fa"><button class="btn" data-a="savedaily">Save daily shop</button></div></div>`;
+ body=xBody(body);
+ $("main").innerHTML=`<div class="ahead"><button class="btn ghost" data-a="back">Back to store</button><h2>Manage store</h2><button class="btn" data-a="publish" ${unsaved?"":"disabled"}>${unsaved?"Publish changes":"Everything published"}</button></div>${xTabsHtml(tabs)}`+body;const _nt=document.querySelector(".atabs");if(_nt)_nt.scrollLeft=_sx;[...document.querySelectorAll(".atabs")].forEach((e,i)=>{if(i>0&&_sxs[i]!=null)e.scrollLeft=_sxs[i]});$("main").scrollTop=_sy;if(aTab==="emotes"&&ED)emoteView()}
+const fv=k=>$("f").querySelector(`[name=${k}]`).value,picked=()=>[...$("f").querySelectorAll(".ck input:checked")].map(x=>x.value);
+function saveItem(){const name=fv("name").trim();if(!name){toast("Give the item a name.");return}
+ let i=editId==="new"?{id:fv("cat").replace(/s$/,"")+"_"+Date.now().toString(36)}:byId(editId);if(editId==="new")I.push(i);
+ const cat=fv("cat");Object.assign(i,{name,cat,rar:fv("rar"),price:Math.max(0,+fv("price")||0),desc:fv("desc"),anim:cat==="emotes"?(i.anim&&typeof i.anim==="object"?i.anim:fv("anim")):null,prefix:cat==="ranks"?(fv("prefix")||"["+name.toUpperCase()+"]"):null,perks:fv("perks").split(",").map(s=>s.trim()).filter(Boolean),hidden:$("f").querySelector("[name=hidden]").checked,isnew:$("f").querySelector("[name=isnew]").checked,until:fv("until")||null,stock:+fv("stock")>0?Math.round(+fv("stock")):null});
+ if(cat==="capes"||cat==="wings"){i.cape=[fv("c1"),fv("c2"),fv("c3")];if(cat==="capes"){const del=$("f").querySelector("[name=capedel]");if(del&&del.checked){delete i.capeImg;delete i.capeFrames;delete i.frameImgs;delete i.frames;delete i.sheet}
+  const fu=fv("furls").split(/\s+/).filter(u=>/^https?:/.test(u));
+  if(pendingFrameList){i.capeFrames=pendingFrameList;delete i.capeImg;i.frames=pendingFrameList.length}else if(pendingCape){i.capeImg=pendingCape;delete i.capeFrames;delete i.frameImgs;i.frames=pendingFrames}else if(fu.length){i.capeFrames=fu;delete i.capeImg;i.frames=fu.length}pendingFrameList=null;i.fps=Math.max(1,Math.min(30,Math.round(+fv("fps")||8)))}else delete i.capeImg;pendingCape=null;texFor(i)}else{i.cape=i.tex=i.img=i.wcv=null;delete i.capeImg}
+ if(CCAT()[cat]){if(pendingLayer){if(CCAT()[cat].type==="skin"){i.layer=pendingLayer;delete i.pic}else{i.pic=pendingLayer;delete i.layer}}texFor(i)}else{delete i.layer;delete i.pic;delete i.layerCv}pendingLayer=null;
+ editId=null;unsaved=true;toast(name+" saved");admin()}
+function removeItem(id){const k=I.findIndex(i=>i.id===id);if(k<0)return;const nm=I[k].name;I.splice(k,1);BUNDLE.items=BUNDLE.items.filter(x=>x!==id);bundles().forEach(b=>b.items=b.items.filter(x=>x!==id));CFG.daily=CFG.daily.filter(x=>x!==id);for(const s in S.eq)if(S.eq[s]===id)delete S.eq[s];unsaved=true;toast(nm+" deleted")}
+function saveBundle(){Object.assign(BUNDLE,{name:fv("bn").trim()||BUNDLE.name,price:Math.max(0,+fv("bp")||0),desc:fv("bd"),items:picked()});unsaved=true;toast("Bundle saved");admin()}
+function saveDaily(){Object.assign(CFG,{dailyMode:fv("mode"),dailyCount:Math.min(12,Math.max(1,+fv("count")||6)),daily:picked()});unsaved=true;toast("Daily shop saved");admin()}
+async function publish(){if(xPref().confirm&&!publish._c){publish._c=1;toast("Click Publish again to confirm.");setTimeout(()=>publish._c=0,4000);return}publish._c=0;const config=cfgJSON();
+ try{const note=PNOTE.trim().slice(0,140).replace(/\.+$/,"");if(T)await call("save_store_config",{config});VERS.unshift({at:new Date().toISOString(),by:S.user,config:JSON.parse(JSON.stringify(config)),note});PNOTE="";VERS.length=Math.min(VERS.length,20);unsaved=false;xsnap();toast((T?"Store published":"Published (demo: this session only)")+(note?": "+note:""));admin()}catch(e){toast("Publishing failed. Please try again.")}}
+$("main").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||tab!=="admin")return;const a=b.dataset.a,k=b.dataset.k;
+ if(a==="setsave")return saveSettings();if(a==="refund")return refund(+k);if(a==="evsave")return saveEvent();if(a==="gen")return genCodes();if(a==="vres")return restoreV(+k);if(a==="bk"){bulk(k);return admin()}if(a==="bsave")return saveBundleV2();if(a==="catadd")return addCat();if(a==="catdel")return delCat(k);if(a==="rsave")return saveRewards();if(a==="bimp")return importCfg();if(a==="bsel"){const t=$("bout");t.focus();t.select();try{navigator.clipboard.writeText(t.value).catch(()=>{})}catch(err){}toast("Config selected. Copy it if it wasn’t copied yet.");return}
+ if(a==="nsave")return saveNotice();if(a==="ssave")return saveSales();if(a==="cadd")return addCode();if(["pgive","ptake","pitem","prem"].includes(a))return playerAct(a,k);if(a==="esave")return saveEmote();if(a==="save")return saveItem();if(a==="savebundle")return saveBundle();if(a==="savedaily")return saveDaily();if(a==="publish")return publish();if(a==="back"){if(xPref().leave&&unsaved&&!admin._lv){admin._lv=1;toast("You have unpublished changes. Click Back to store again to leave anyway.");setTimeout(()=>admin._lv=0,4000);return}admin._lv=0;if(av){av.dispose();av=null}ED=null;tab="shop";draw();return}
+ if(a==="sub"){aTab=k;editId=null;delId=null;ED=null;RDRAFT=null;BED=null;EVED=null;VRES=null;
+  if(k==="versions"&&T&&!VRL){VRL=1;call("admin_list_versions").then(r=>{if(r)VERS=r;admin()}).catch(()=>toast("Failed to load versions."))}
+  if(["players","economy","export","bank","customers"].includes(k)&&T&&!PLL){PLL=1;call("admin_list_players").then(r=>{if(r)PL=r;admin()}).catch(()=>toast("Failed to load players."))}
+  if(["stats","history","insights","economy","export","audit","bank","customers","wreport","goals","inbox"].includes(k)&&T&&!PUL){PUL=1;call("admin_list_purchases").then(r=>{if(r)PUR=r;admin()}).catch(()=>toast("Failed to load purchases."))}
+  if((k==="staff"||k==="ranks")&&T&&!STL){STL=1;call("admin_list_staff").then(r=>{if(r)STAFF=r.map(x=>x&&x.role==="designer"?{...x,role:"developer",perms:[...XROLES.developer[1]]}:x);admin()}).catch(()=>toast("Failed to load staff."))}
+  if(k==="integrations"&&T&&!INTL){INTL=1;call("admin_get_integrations").then(r=>{if(r)INT=Object.assign(INT,r);admin()}).catch(()=>toast("Failed to load integrations."))}
+  if(["log","team","wreport","access"].includes(k)&&T&&!LGL){LGL=1;call("admin_list_logs").then(r=>{if(r)LOG=r;admin()}).catch(()=>toast("Failed to load activity log."))}
+  if(["codes","export","audit"].includes(k)&&T&&!CDL){CDL=1;call("admin_list_codes").then(r=>{if(r)CODES=r;admin()}).catch(()=>toast("Failed to load codes."))}}else if(a==="new"){editId="new";pendingCape=null}else if(a==="edit"){editId=k;delId=null;pendingCape=null}else if(a==="cancel")editId=null;else if(a==="enew")ED=newDraft();else if(a==="eedit")ED=draftFrom(byId(k));else if(a==="ecancel")ED=null;else if(a==="theme"){CFG.theme=k;CFG.accent=null;applyTheme();unsaved=true}else if(a==="accreset"){CFG.accent=null;applyTheme();unsaved=true}else if(a==="uup"||a==="udn"){const u=UI(),j=u.order.indexOf(k),d=a==="uup"?-1:1;if(u.order[j+d]){[u.order[j],u.order[j+d]]=[u.order[j+d],u.order[j]];unsaved=true}}else if(a==="evnew")EVED={id:"ev_"+Date.now().toString(36),name:"",cat:"all",pct:20,_new:true};else if(a==="evedit")EVED=JSON.parse(JSON.stringify(evs().find(e=>e.id===k)));else if(a==="evcancel")EVED=null;
+ else if(a==="evdel"){const e=evs().find(x=>x.id===k);CFG.events=evs().filter(x=>x.id!==k);unsaved=true;if(e)toast("Event "+e.name+" deleted")}
+ else if(a==="dup")dupItem(k);else if(a==="qa"){aTab=k;delId=null;if(k==="items")editId="new";if(k==="bundle")BED={id:"bundle_"+Date.now().toString(36),name:"",desc:"",items:[],price:0,mode:"pct",pct:20,bg:"epic",_new:true}}
+ else if(a==="bnew")BED={id:"bundle_"+Date.now().toString(36),name:"",desc:"",items:[],price:0,mode:"pct",pct:20,bg:"epic",_new:true};else if(a==="bedit")BED=JSON.parse(JSON.stringify(bundles().find(b=>b.id===k)));else if(a==="bcancel")BED=null;
+ else if(a==="bfeat"){CFG.featured=k;unsaved=true;toast(bundles().find(b=>b.id===k).name+" is now featured")}else if(a==="bdel")delId=k;
+ else if(a==="bdelok"){const L=bundles(),j=L.findIndex(b=>b.id===k);if(j>=0){const nm=L[j].name;L.splice(j,1);if(CFG.featured===k)CFG.featured=L[0]?L[0].id:null;unsaved=true;toast(nm+" deleted")}delId=null}
+ else if(a==="radd"){const l=RDRAFT[RDRAFT.length-1];RDRAFT.push({coins:l?l.coins||100:100})}else if(a==="rdel"&&RDRAFT.length>1)RDRAFT.splice(+k,1);
+ else if(a==="rlen"){const L=+k;while(RDRAFT.length<L){const l=RDRAFT[RDRAFT.length-1];RDRAFT.push({coins:l?l.coins||100:100})}RDRAFT.length=L}
+ else if(a==="ocat")OCAT=k;else if(a==="oup"||a==="odn"){move(k,a==="oup"?-1:1);unsaved=true}else if(a==="per")PER=+k;else if(a==="psel")PSel=k;else if(a==="sclear"){I.forEach(i=>delete i.sale);unsaved=true;toast("All discounts cleared")}
+ else if(a==="cdel"){const c=CODES.splice(+k,1)[0];if(c){call("admin_delete_code",{code:c.code}).catch(()=>toast("Failed to delete."));toast(c.code+" deleted")}}
+ else if(a==="ksel"){ED.sel=+k;if(ED.hold!=null)ED.hold=ED.sel}else if(a==="kadd"){ED.keys.splice(ED.sel+1,0,{...ED.keys[ED.sel]});ED.sel++;if(ED.hold!=null)ED.hold=ED.sel}
+ else if(a==="kdel"&&ED.keys.length>2){ED.keys.splice(ED.sel,1);ED.sel=Math.max(0,ED.sel-1);if(ED.hold!=null)ED.hold=ED.sel}else if(a==="del")delId=k;else if(a==="delok"){removeItem(k);delId=null;if(editId===k)editId=null}
+ admin();if(a==="new"||a==="edit")$("main").scrollTo({top:0})});
+/* ===== Emotes: keyframes in graden, spelen in een loop van 'dur' seconden ===== */
+const KF={ra:["Right arm",-180,90],raz:["Right arm sideways",-90,90],la:["Left arm",-180,90],laz:["Left arm sideways",-90,90],rl:["Right leg",-60,60],ll:["Left leg",-60,60],h:["Head nod",-45,45],s:["Spin",-360,360],y:["Jump",0,6]};
+const P0={ra:0,raz:0,la:0,laz:0,rl:0,ll:0,h:0,s:0,y:0},K=o=>({...P0,...o});
+const PRESETS={
+ Wave:{dur:1.2,keys:[K({ra:-165,raz:-15}),K({ra:-165,raz:20,h:-5}),K({ra:-165,raz:-15})]},
+ Cheer:{dur:.9,keys:[K({ra:-170,la:-170}),K({ra:-175,la:-175,raz:-10,laz:10,y:2.5,h:-15}),K({ra:-170,la:-170})]},
+ Dance:{dur:1.2,keys:[K({ra:-90,rl:15,ll:-15,s:-15}),K({la:-90,rl:-15,ll:15,s:15,y:1}),K({ra:-90,rl:15,ll:-15,s:-15})]},
+ Bow:{dur:2,keys:[K(),K({h:40,ra:25,la:25}),K({h:40,ra:25,la:25}),K()]},
+ Spin:{dur:1.4,keys:[K({ra:-80,la:-80,raz:-60,laz:60}),K({ra:-80,la:-80,raz:-60,laz:60,s:180,y:1.5}),K({ra:-80,la:-80,raz:-60,laz:60,s:360})]},
+ Clap:{dur:.6,keys:[K({ra:-80,la:-80,raz:20,laz:-20}),K({ra:-80,la:-80,raz:-8,laz:8}),K({ra:-80,la:-80,raz:20,laz:-20})]}
+};
+const rad=d=>d*Math.PI/180,ease=t=>t*t*(3-2*t);
+function pose(p,k){const s=p.skin;s.rightArm.rotation.x=rad(k.ra);s.rightArm.rotation.z=rad(k.raz);s.leftArm.rotation.x=rad(k.la);s.leftArm.rotation.z=rad(k.laz);s.rightLeg.rotation.x=rad(k.rl);s.leftLeg.rotation.x=rad(k.ll);s.head.rotation.x=rad(k.h);p.rotation.y=rad(k.s);p.position.y=k.y}
+/* Smooth curve through the keyframes (Catmull-Rom), so the motion does not stop at every key */
+function curve(K_,u){const N=K_.length,i=Math.min(Math.floor(u),N-2),t=u-i,closed=Object.keys(P0).every(q=>K_[0][q]===K_[N-1][q]),at=j=>closed?K_[(j+N-1)%(N-1)]:K_[Math.max(0,Math.min(N-1,j))],o={};
+ for(const q in P0){const a=at(i-1)[q],b=K_[i][q],c=K_[i+1][q],e=at(i+2)[q];o[q]=.5*(2*b+(c-a)*t+(2*a-5*b+4*c-e)*t*t+(3*b-a-3*c+e)*t*t*t)}return o}
+const mixK=(a,b,t)=>{const o={};for(const q in P0)o[q]=a[q]+(b[q]-a[q])*ease(t);return o};
+/* One performance: ease in, do the move, ease back to standing, short pause */
+function emoteAt(d,time){const N=d.keys.length,IN=.45,PAUSE=.6,reps=Math.max(1,Math.round(2.8/d.dur)),body=reps*d.dur,t=time%(IN+body+IN+PAUSE),first=d.keys[0],last=d.keys[N-1],rest=k=>({...P0,s:Math.round(k.s/360)*360});
+ if(t<IN)return mixK(rest(first),first,t/IN);
+ if(t<IN+body){const x=(t-IN)%d.dur/d.dur;return curve(d.keys,x*(N-1))}
+ if(t<IN+body+IN)return mixK(last,rest(last),(t-IN-body)/IN);return P0}
+function custom(d){return new skinview3d.FunctionAnimation((p,prog)=>{pose(p,d.hold!=null?d.keys[Math.min(d.hold,d.keys.length-1)]:emoteAt(d,prog))})}
+/* Walk, Sprint and Fly as emotes with the same smooth start and finish */
+const stride=(arm,leg,dur,hop,h)=>{const a=K({ra:-arm,la:arm,rl:leg,ll:-leg,h}),m=K({y:hop,h}),b=K({ra:arm,la:-arm,rl:-leg,ll:leg,h});return{dur,keys:[a,m,b,{...m},{...a}]}};
+const MOVES={Walking:stride(35,35,1,.5,0),Running:stride(70,55,.65,1.2,8),Flying:{dur:1.8,keys:[K({raz:-70,laz:70,rl:8,ll:8,y:2}),K({raz:-95,laz:95,rl:-6,ll:-6,y:5,h:-8}),K({raz:-70,laz:70,rl:8,ll:8,y:2})]}};
+function animFor(e){if(!e)return new skinview3d.IdleAnimation();const a=e.anim;if(a&&typeof a==="object")return custom(a);const m=PRESETS[a]||MOVES[a];return m?custom(m):new skinview3d.IdleAnimation()}
+let ED=null,av=null;
+const newDraft=()=>({id:null,name:"",rar:"rare",price:500,desc:"",dur:1.2,keys:PRESETS.Wave.keys.map(k=>({...k})),sel:0,hold:null});
+function draftFrom(i){const a=i.anim&&typeof i.anim==="object"?i.anim:PRESETS[i.anim]||{dur:1,keys:[K(),K()]};return{id:i.id,name:i.name,rar:i.rar,price:i.price,desc:i.desc,dur:a.dur,keys:a.keys.map(k=>K(k)),sel:0,hold:null}}
+function emoteBody(){
+ if(!ED)return `<div class="sec"><h2>Emotes</h2><button class="btn" data-a="enew">New emote</button></div><div class="tbl">${I.filter(i=>i.cat==="emotes").map(i=>`<div class="tr"><span class="sw" style="background:var(--${i.rar})"></span><b>${esc(i.name)}</b><span>${i.anim&&typeof i.anim==="object"?"Custom emote":"Default"}</span><span>${RN[i.rar]}</span><span>${n(i.price)}</span><button data-a="eedit" data-k="${i.id}">Edit</button><span></span></div>`).join("")}</div>`;
+ const k=ED.keys[ED.sel];
+ return `<div class="edit"><div class="eview"><canvas id="acv"></canvas></div><div class="form" id="f" style="margin:0">
+  <label style="grid-column:1/3">Name<input name="name" value="${esc(ED.name)}" placeholder="E.g. Moonwalk"></label><label>Rarity<select name="rar">${opt(RARS,ED.rar,x=>RN[x])}</select></label><label>Price<input name="price" type="number" min="0" value="${ED.price}"></label>
+  <label class="full">Description<input name="desc" value="${esc(ED.desc)}"></label>
+  <label style="grid-column:1/3">Start from an example<select data-e="preset"><option value="">Choose an example</option>${opt(Object.keys(PRESETS),"")}</select></label><label style="grid-column:3/-1">Length of one loop (seconds)<input data-e="dur" type="number" min=".2" max="10" step=".1" value="${ED.dur}"></label>
+  <div class="full"><span class="lab">Keyframes</span><div class="checks">${ED.keys.map((_,j)=>`<button class="kb ${j===ED.sel?"on":""}" data-a="ksel" data-k="${j}">${j+1}</button>`).join("")}<button class="kb" data-a="kadd">Add keyframe</button><button class="kb" data-a="kdel" ${ED.keys.length<3?"disabled":""}>Delete keyframe</button></div></div>
+  <label class="ck full"><input type="checkbox" data-e="hold" ${ED.hold!=null?"checked":""}>Show only this keyframe</label>
+  ${Object.entries(KF).map(([q,[lab,min,max]])=>`<label style="grid-column:span 2"><span>${lab}: <output id="o_${q}">${k[q]}</output></span><input type="range" data-kf="${q}" min="${min}" max="${max}" step="${q==="y"?.1:1}" value="${k[q]}"></label>`).join("")}
+  <div class="full fa"><button class="btn ghost" data-a="ecancel">Cancel</button><button class="btn" data-a="esave">Save emote</button></div></div></div>`}
+function emoteView(){const c=$("acv");av=viewer(c);fit(av,c);av.autoRotate=false;look(av,[]);pose(av.playerObject,P0);av.animation=custom(ED)}
+function saveEmote(){const name=ED.name.trim();if(!name){toast("Give the emote a name.");return}
+ let i=ED.id?byId(ED.id):null;if(!i){i={id:"emote_"+Date.now().toString(36),cat:"emotes"};I.push(i)}
+ Object.assign(i,{name,rar:ED.rar,price:ED.price,desc:ED.desc,anim:{dur:ED.dur,keys:ED.keys.map(k=>({...k}))}});ED=null;unsaved=true;toast(name+" saved");admin()}
+$("main").addEventListener("input",e=>{if(tab!=="admin"||!ED)return;const t=e.target,q=t.dataset.kf;
+ if(q){ED.keys[ED.sel][q]=+t.value;$("o_"+q).textContent=t.value;return}
+ const de=t.dataset.e;if(de==="dur")ED.dur=Math.max(.2,+t.value||1);else if(de==="hold")ED.hold=t.checked?ED.sel:null;
+ else if(de==="preset"){const p=PRESETS[t.value];if(p){ED.dur=p.dur;ED.keys=p.keys.map(x=>({...x}));ED.sel=0;admin()}}
+ else if(t.name&&t.name in ED)ED[t.name]=t.name==="price"?Math.max(0,+t.value||0):t.value});
+function lookBody(){const t=THEMES[CFG.theme]||THEMES.nacht;
+ return `<div class="sec"><h2>Theme</h2><span>Applies to the whole store</span></div><div class="sws" style="margin-bottom:28px">${Object.entries(THEMES).map(([k,v])=>`<button class="swb ${k===CFG.theme?"on":""}" data-a="theme" data-k="${k}"><i>${[v.c[0],v.c[1],v.c[5]].map(c=>`<b style="background:${c}"></b>`).join("")}</i><span>${v.n}</span></button>`).join("")}</div>
+ <div class="sec"><h2>Accent color</h2></div><div class="form" id="f"><label class="full" style="grid-column:1/-1">Custom accent color<div style="display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap"><input id="accIn" type="color" value="${CFG.accent||t.c[5]}" style="width:64px;height:44px;padding:3px;border-radius:10px;border:2px solid var(--line);background:var(--bg);cursor:pointer"><code id="accHex" style="font-size:1rem">${CFG.accent||t.c[5]}</code><span class="lab">Tap the square to pick any color</span></div></label><div style="grid-column:1/-1"><span class="lab">Quick colors</span><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">${["#4f8cff","#7c5cff","#ff4f8b","#ff7a2e","#ffc740","#4fd18b","#2ec4d6","#ff4f4f"].map(c=>`<button type="button" data-pc="${c}" aria-label="Accent ${c}" style="width:38px;height:38px;border-radius:50%;border:3px solid ${(CFG.accent||t.c[5]).toLowerCase()===c?"#fff":"transparent"};background:${c};cursor:pointer"></button>`).join("")}</div></div><div class="fa" style="grid-column:1/-1;justify-content:flex-start"><button class="btn ghost" data-a="accreset">Use the theme’s accent</button></div></div>`}
+$("main").addEventListener("input",e=>{if(e.target.id!=="accIn")return;CFG.accent=e.target.value;applyTheme();unsaved=true;const p=document.querySelector('[data-a="publish"]');if(p){p.disabled=false;p.textContent="Publish changes"}});
+let pendingCape=null,pendingFrames=1;
+$("main").addEventListener("change",e=>{const f=e.target;if(f.name!=="capeimg_old")return;const fr=new FileReader();
+ fr.onload=()=>{const im=new Image();im.onload=()=>{const w=im.naturalWidth,h=im.naturalHeight,c=cvs(64,32),x=c.getContext("2d");x.imageSmoothingEnabled=false;
+  const fh=w/2,nf=fh&&h%fh===0?h/fh:0;pendingFrames=1;
+  if(nf>1){const s=cvs(64,32*nf),sx=s.getContext("2d");sx.imageSmoothingEnabled=false;sx.drawImage(im,0,0,64,32*nf);pendingCape=s.toDataURL();pendingFrames=nf;toast("Animated cape loaded with "+nf+" frames. Click Save item.");return}
+  if(w===h*2)x.drawImage(im,0,0,64,32);else if(w===22&&h===17)x.drawImage(im,0,0);else{toast("Use a 64×32 cape PNG, or a sprite sheet with frames stacked vertically (e.g. 64×256).");f.value="";return}
+  pendingCape=c.toDataURL();toast("Image loaded. Click Save item.")};im.onerror=()=>toast("This file couldn’t be read.");im.src=fr.result};
+ fr.readAsDataURL(f.files[0])});
+/* ===== Sales ===== */
+const saleOn=()=>!CFG.saleEnd||Date.now()<new Date(CFG.saleEnd).getTime(),salePct=i=>Math.max(i.sale>0&&saleOn()?i.sale:0,evPct(i)),eff=i=>{const p=salePct(i);return p?Math.round(i.price*(1-p/100)):i.price};
+function priceHtml(i){const e=eff(i);return `<span class="price"><i class="c"></i>${n(e)}${e<i.price?` <span class="old">${n(i.price)}</span>`:""}</span>`}
+function salesBody(){return `<div class="form" id="f"><label style="grid-column:1/3">Sale ends on (empty = no end date)<input name="send" type="datetime-local" value="${CFG.saleEnd||""}"></label><div class="fa" style="grid-column:3/-1;align-items:end"><button class="btn ghost" data-a="sclear">Clear all discounts</button><button class="btn" data-a="ssave">Save sales</button></div></div>
+ <div class="tbl">${I.map(i=>`<div class="tr" style="grid-template-columns:14px 2fr 1fr 1fr auto"><span class="sw" style="background:var(--${i.rar})"></span><b>${esc(i.name)}</b><span>${n(i.price)}</span><span>${eff(i)<i.price?"Nu "+n(eff(i)):""}</span><label class="lab" style="flex-direction:row;align-items:center;gap:6px">Discount <input class="sin" data-sale="${i.id}" type="number" min="0" max="90" value="${i.sale||0}">%</label></div>`).join("")}</div>`}
+function saveSales(){CFG.saleEnd=fv("send")||null;document.querySelectorAll("[data-sale]").forEach(x=>{const i=byId(x.dataset.sale),v=Math.min(90,Math.max(0,Math.round(+x.value||0)));if(v)i.sale=v;else delete i.sale});unsaved=true;toast("Sales saved");admin()}
+/* ===== Spelers: admin_list_players, admin_give_coins({playerId,amount}), admin_give_item / admin_remove_item({playerId,itemId}) ===== */
+let PL=[{id:"p1",username:"Steve_PvP",balance:1200,owned:["cape_midnight"]},{id:"p2",username:"xAlex",balance:350,owned:[]},{id:"p3",username:"HCF_King",balance:8400,owned:["rank_mvp","wings_void"]},{id:"p4",username:"Kitmap_Pro",balance:90,owned:["emote_walk"]}],PLL=0,PSel=null;
+function playersBody(){const p=PL.find(x=>x.id===PSel);
+ return `<div class="sec"><h2>Players</h2><span>${PL.length} players</span></div><div class="form"><label class="full">Search player<input data-p="q" placeholder="Alpha Account"></label></div>
+ ${p?`<div class="form" id="f"><div class="full"><h3 style="margin:0">${esc(p.username)}</h3><span class="lab">Balance: ${n(p.balance)} AlphaCoins</span></div>
+  <label>Amount of coins<input name="amt" type="number" min="1" value="500"></label><div class="fa" style="grid-column:2/-1;align-items:end;justify-content:flex-start"><button class="btn" data-a="pgive">Give coins</button><button class="btn ghost" data-a="ptake">Remove coins</button></div>
+  <label style="grid-column:1/3">Give item<select name="pitem">${opt(I.filter(i=>!p.owned.includes(i.id)).map(i=>i.id),"",id=>esc(byId(id).name))}</select></label><div class="fa" style="grid-column:3/-1;align-items:end;justify-content:flex-start"><button class="btn" data-a="pitem">Give item</button></div>
+  <div class="full"><span class="lab">Owned items</span><div class="checks">${p.owned.filter(byId).map(id=>`<span class="kb">${esc(byId(id).name)} <button data-a="prem" data-k="${id}" aria-label="Remove ${esc(byId(id).name)}">✕</button></span>`).join("")||"<span class='lab'>No items yet</span>"}</div></div></div>`:""}
+ <div class="tbl">${PL.map(x=>`<div class="tr" data-u="${esc(x.username.toLowerCase())}" style="grid-template-columns:1fr auto auto"><b>${esc(x.username)}</b><span>${n(x.balance)} coins · ${x.owned.length} items</span><button data-a="psel" data-k="${x.id}">Manage</button></div>`).join("")}</div>`}
+async function playerAct(a,k){const p=PL.find(x=>x.id===PSel);if(!p)return;
+ try{if(a==="pgive"||a==="ptake"){const v=Math.abs(Math.round(+fv("amt")||0));if(!v)return;const d=a==="pgive"?v:-Math.min(v,p.balance);await call("admin_give_coins",{playerId:p.id,amount:d});p.balance+=d;toast((d>0?"+":"")+n(d)+" coins for "+p.username)}
+  else if(a==="pitem"){const id=fv("pitem");if(!id)return;await call("admin_give_item",{playerId:p.id,itemId:id});p.owned.push(id);toast(byId(id).name+" given to "+p.username)}
+  else{await call("admin_remove_item",{playerId:p.id,itemId:k});p.owned=p.owned.filter(x=>x!==k);toast("Item removed from "+p.username)}}catch(e){toast("Action failed. Please try again.")}admin()}
+$("main").addEventListener("input",e=>{if(e.target.dataset.p!=="q")return;const v=e.target.value.trim().toLowerCase();document.querySelectorAll("[data-u]").forEach(r=>r.style.display=r.dataset.u.includes(v)?"":"none")});
+/* ===== Promo-codes: staan NIET in de publieke config. admin_list_codes, admin_save_code({code}), admin_delete_code({code}), redeem_code({code}) -> {ok,message,balance,owned} ===== */
+let CODES=[{code:"WELKOM",type:"coins",value:1000,max:100,used:3}],CDL=0;
+function codesBody_base(){return `<div class="form" id="f"><label>Code<input name="ccode" placeholder="WINTER2026" style="text-transform:uppercase"></label><label>Reward<select name="ctype"><option value="coins">AlphaCoins</option><option value="item">Item</option></select></label><label>Coins (for AlphaCoins)<input name="camt" type="number" min="1" value="500"></label><label>Item (for item)<select name="citem">${opt(I.map(i=>i.id),"",id=>esc(byId(id).name))}</select></label>
+ <label>Max. number of uses<input name="cmax" type="number" min="1" value="100"></label><div class="fa" style="grid-column:2/-1;align-items:end"><button class="btn" data-a="cadd">Create code</button></div></div>
+ <div class="tbl">${CODES.map((c,j)=>`<div class="tr" style="grid-template-columns:1fr 1fr auto auto"><b>${esc(c.code)}</b><span>${c.type==="coins"?n(c.value)+" coins":esc((byId(c.value)||{name:"Onbekend item"}).name)}</span><span>${c.used||0}/${c.max} used</span><button class="del" data-a="cdel" data-k="${j}">Delete</button></div>`).join("")||"<p class='empty' style='padding:16px'>No codes yet.</p>"}</div>`}
+async function addCode(){const code=fv("ccode").trim().toUpperCase().replace(/\s+/g,"");if(!code){toast("Enter a code.");return}if(CODES.some(c=>c.code===code)){toast("This code already exists.");return}
+ const type=fv("ctype"),c={code,type,value:type==="coins"?Math.max(1,Math.round(+fv("camt")||0)):fv("citem"),max:Math.max(1,Math.round(+fv("cmax")||1)),used:0};
+ try{await call("admin_save_code",{code:c});CODES.push(c);toast(code+" aangemaakt")}catch(e){toast("Failed to save code.")}admin()}
+$("codeBtn").onclick=()=>{$("rm").classList.add("show");$("rin").focus()};
+$("rno").onclick=()=>$("rm").classList.remove("show");
+$("rok").onclick=async()=>{const code=$("rin").value.trim().toUpperCase();if(!code)return;
+ try{if(T){const r=await call("redeem_code",{code});if(!r||!r.ok){toast(r&&r.message||"This code is invalid or already used.");return}if(r.balance!=null)S.bal=r.balance;if(r.owned)S.owned=new Set(r.owned);(toast(r.message||"Code redeemed"),ntfPush(S.user,"code","Code redeemed",r.message||"Your reward was added."))}
+  else{const c=CODES.find(x=>x.code===code);if(!c||(c.used||0)>=c.max){toast("This code is invalid or already used.");return}c.used=(c.used||0)+1;if(c.type==="coins"){S.bal+=c.value;(toast(n(c.value)+" AlphaCoins received"),ntfPush(S.user,"code","Code redeemed","You received "+n(c.value)+" AlphaCoins."))}else{S.owned.add(c.value);(toast(((byId(c.value)||{}).name||"Item")+" received"),ntfPush(S.user,"code","Code redeemed","You received "+((byId(c.value)||{}).name||"an item")+"."))}}
+  $("rm").classList.remove("show");$("rin").value="";draw()}catch(e){toast("No connection to the launcher.")}};
+$("rin").onkeydown=e=>{if(e.key==="Enter")$("rok").click()};
+/* ===== Statistieken en aankopen: admin_list_purchases -> [{player,itemId,name,cat,price,at}] ===== */
+let PUR=(()=>{const r=rnd(42),pl=["Steve_PvP","xAlex","HCF_King","Kitmap_Pro","Noah_1v1","PracticeGod","Luna","Bram"],out=[],now=Date.now();
+ for(let k=0;k<60;k++){const it=I[Math.floor(r()*I.length)];out.push({player:pl[Math.floor(r()*pl.length)],itemId:it.id,name:it.name,cat:it.cat,price:it.price,at:new Date(now-r()*30*864e5).toISOString()})}
+ return out.sort((a,b)=>b.at.localeCompare(a.at))})(),PUL=0,PER=7;
+function statsBody(){const from=PER?Date.now()-PER*864e5:0,L=PUR.filter(p=>new Date(p.at).getTime()>=from&&!p.refunded),tot=L.reduce((s,p)=>s+p.price,0),buyers=new Set(L.map(p=>p.player)).size;
+ const days=PER||30,bins=Array.from({length:days},(_,j)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(days-1-j));return{d,v:0}});
+ L.forEach(p=>{const t=new Date(p.at);t.setHours(0,0,0,0);const b=bins.find(x=>x.d.getTime()===t.getTime());if(b)b.v+=p.price});const mx=Math.max(1,...bins.map(b=>b.v));
+ const top={};L.forEach(p=>{const t=top[p.itemId]=top[p.itemId]||{name:p.name||(byId(p.itemId)||{}).name||p.itemId,c:0,v:0};t.c++;t.v+=p.price});
+ const tops=Object.values(top).sort((a,b)=>b.v-a.v).slice(0,5),cats={};L.forEach(p=>{const c=p.cat||(byId(p.itemId)||{}).cat||"overig";cats[c]=(cats[c]||0)+p.price});
+ return `<div class="sec"><h2>Statistics</h2><div class="checks" style="margin:0">${[[7,"7 days"],[30,"30 days"],[0,"All time"]].map(([v,l])=>`<button class="kb ${PER===v?"on":""}" data-a="per" data-k="${v}">${l}</button>`).join("")}</div></div>
+ <div class="kpis">${[["Coins spent",n(tot)],["Purchases",n(L.length)],["Unique buyers",n(buyers)],["Average per purchase",n(L.length?Math.round(tot/L.length):0)]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="panel"><span class="lab">Coins spent per day${PER?"":" (last 30 days)"}</span><div class="bars">${bins.map(b=>`<div title="${b.d.toLocaleDateString("en-US")}: ${n(b.v)} coins" style="height:${Math.max(2,b.v/mx*100)}%"></div>`).join("")}</div></div>
+ <div class="two"><div class="panel"><span class="lab">Best sellers</span>${tops.map((t,j)=>`<div class="lr"><span>${j+1}. ${esc(t.name)}</span><span>${t.c}× · ${n(t.v)}</span></div>`).join("")||"<p class='empty'>No purchases yet.</p>"}</div>
+ <div class="panel"><span class="lab">By category</span>${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="lr"><span>${CATS[c]||c}</span><span>${Math.round(v/Math.max(1,tot)*100)}%</span></div><div class="meter"><i style="width:${v/Math.max(1,tot)*100}%"></i></div>`).join("")||"<p class='empty'>No purchases yet.</p>"}</div></div>`}
+function historyBody(){return `<div class="sec"><h2>Purchases</h2><span>${PUR.length} total</span></div><div class="form"><label class="full">Search by player or item<input data-p="q" placeholder="E.g. HCF_King or Ember Cape"></label></div>
+ <div class="tbl">${PUR.slice(0,300).map(p=>`<div class="tr" data-u="${esc((p.player+" "+(p.name||"")).toLowerCase())}" style="grid-template-columns:150px 1fr 1fr auto auto"><span>${new Date(p.at).toLocaleString("en-US",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><b>${esc(p.player)}</b><span>${esc(p.name||(byId(p.itemId)||{}).name||p.itemId)}</span><span>${n(p.price)}${p.refunded?" · refunded":""}</span>${p.refunded?"<span></span>":`<button class="del" data-a="refund" data-k="${PUR.indexOf(p)}">${REFK===PUR.indexOf(p)?"Confirm refund":"Refund"}</button>`}</div>`).join("")||"<p class='empty' style='padding:16px'>No purchases yet.</p>"}</div>`}
+/* ===== Mededeling bovenaan de shop (gaat mee in de config) ===== */
+function noticeBody(){const N=CFG.notice||{};return `<div class="form" id="f"><label class="full">Announcement text<input name="ntext" value="${esc(N.text)}" placeholder="E.g. Winter Sale: 30% off all capes!"></label><label class="ck full"><input type="checkbox" name="non" ${N.on?"checked":""}>Show announcement at the top of the shop</label><div class="full fa"><button class="btn" data-a="nsave">Save announcement</button></div></div>${N.on&&N.text?`<span class="lab">Preview</span><div class="notice" style="margin-top:6px">${esc(N.text)}</div>`:""}`}
+function saveNotice(){CFG.notice={text:fv("ntext").trim(),on:$("f").querySelector("[name=non]").checked};unsaved=true;toast("Announcement saved");admin()}
+/* ===== Zichtbaarheid en beschikbaarheid ===== */
+const vis=i=>!i.hidden&&(!i.from||Date.now()>=new Date(i.from).getTime())&&(!i.until||Date.now()<new Date(i.until).getTime());
+const left=t=>{const s=Math.max(0,(new Date(t)-Date.now())/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
+/* ===== Config en back-up ===== */
+function cfgJSON(){return{items:I.map(({id,cat,name,rar,price,sale,desc,cape,capeImg,capeFrames,frames,fps,layer,pic,anim,prefix,perks,hidden,isnew,until,stock,from})=>({id,cat,name,rar,price,sale,desc,cape,capeImg,capeFrames,frames,fps,layer,pic,anim,prefix,perks,hidden,isnew,until,stock,from})),bundle:{...BUNDLE},daily:{...CFG}}}
+function backupBody(){return `<div class="sec"><h2>Create backup</h2></div><div class="form"><label class="full">Current store config (JSON)<textarea id="bout" readonly>${esc(JSON.stringify(cfgJSON(),null,2))}</textarea></label><div class="full fa"><button class="btn ghost" data-a="bsel">Copy</button></div></div>
+ <div class="sec"><h2>Restore backup</h2></div><div class="form"><label class="full">Paste a previously copied config here<textarea id="bin" placeholder='{"items":[...]}'></textarea></label><div class="full fa"><button class="btn" data-a="bimp">Restore</button></div></div>`}
+function importCfg(){let c;try{c=JSON.parse($("bin").value)}catch(e){toast("This isn’t valid JSON.");return}if(!c||!Array.isArray(c.items)){toast("This config is missing the items list.");return}
+ applyConfig(c);unsaved=true;toast("Backup restored ("+c.items.length+" items)");admin()}
+/* ===== Logboek: elke admin-actie, admin_log({entry}) en admin_list_logs ===== */
+let LOG=[],LGL=0;
+function logBody(){return `<div class="sec"><h2>Activity log</h2><span>${LOG.length} actions</span></div><div class="tbl">${LOG.map(l=>`<div class="tr" style="grid-template-columns:150px 140px 1fr"><span>${new Date(l.at).toLocaleString("en-US",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span><span>${esc(l.by)}</span><b>${esc(l.text)}</b></div>`).join("")||"<p class='empty' style='padding:16px'>No actions yet. Everything you do in the admin panel shows up here.</p>"}</div>`}
+const _toast=toast;toast=t=>{if(tab==="admin"&&!/[.]$/.test(t)){const e={at:new Date().toISOString(),by:S.user,text:t};LOG.unshift(e);call("admin_log",{entry:e}).catch(()=>{})}_toast(t)};
+/* ===== Dagelijkse beloning: claim_daily_reward -> {ok,message,balance,streak} ===== */
+function rewardsHtml_old(){const R=CFG.rewards;if(!R||!R.on)return "";
+ return `<div class="sec"><h2>${esc(UI().titles.rewards)}</h2><button class="btn" id="claimBtn" ${S.claimed?"disabled":""}>${S.claimed?"Back tomorrow":"Claim"}</button></div><div class="rw">${R.days.map((v,j)=>`<div class="rd ${j<S.streak?"done":""} ${j===S.streak&&!S.claimed?"now":""}"><span>Day ${j+1}</span><b><i class="c"></i>${n(v)}</b></div>`).join("")}</div>`}
+async function claim_old(){const R=CFG.rewards;
+ try{if(T){const r=await call("claim_daily_reward");if(!r||!r.ok){toast(r&&r.message||"You’ve already claimed today’s reward.");return}if(r.balance!=null)S.bal=r.balance;if(r.streak!=null)S.streak=r.streak;S.claimed=true;(toast(r.message||"Reward claimed"),ntfPush(S.user,"daily","Daily reward",r.message||"Your daily reward was added."))}
+  else{const v=R.days[Math.min(S.streak,R.days.length-1)];S.bal+=v;S.streak=Math.min(R.days.length,S.streak+1);S.claimed=true;(toast("+"+n(v)+" AlphaCoins claimed"),ntfPush(S.user,"daily","Daily reward","You claimed "+n(v)+" AlphaCoins."))}}catch(e){toast("No connection to the launcher.")}draw()}
+document.addEventListener("click",e=>{if(e.target.id==="claimBtn")claim()});
+function rewardsBody_old(){const R=CFG.rewards;return `<div class="form" id="f"><label class="ck full"><input type="checkbox" name="ron" ${R.on?"checked":""}>Show daily reward in the shop</label>${R.days.map((v,j)=>`<label>Day ${j+1} (coins)<input name="rd${j}" type="number" min="0" value="${v}"></label>`).join("")}<div class="full fa"><button class="btn" data-a="rsave">Save rewards</button></div></div>
+ <p class="lab">Players claim one reward per day. If they skip a day, their streak starts again at day 1. Your server tracks this in claim_daily_reward.</p>`}
+function saveRewards_old(){CFG.rewards={on:$("f").querySelector("[name=ron]").checked,days:CFG.rewards.days.map((_,j)=>Math.max(0,Math.round(+fv("rd"+j)||0)))};unsaved=true;toast("Rewards saved");admin()}
+/* ===== Volgorde van items per categorie ===== */
+let OCAT="capes";
+function orderBody(){const L=I.filter(i=>i.cat===OCAT);return `<div class="sec"><h2>Order in the store</h2><span>Top = shown first</span></div><div class="checks" style="margin-bottom:14px">${ACATS.map(c=>`<button class="kb ${c===OCAT?"on":""}" data-a="ocat" data-k="${c}">${CATS[c]}</button>`).join("")}</div>
+ <div class="tbl">${L.map((i,j)=>`<div class="tr" style="grid-template-columns:30px 1fr auto auto"><span>${j+1}</span><b>${esc(i.name)}</b><button data-a="oup" data-k="${i.id}" ${j?"":"disabled"}>Move up</button><button data-a="odn" data-k="${i.id}" ${j<L.length-1?"":"disabled"}>Move down</button></div>`).join("")||"<p class='empty' style='padding:16px'>No items in this category.</p>"}</div>`}
+function move(id,d){const it=byId(id),same=I.filter(i=>i.cat===it.cat),o=same[same.indexOf(it)+d];if(!o)return;const a=I.indexOf(it),b=I.indexOf(o);[I[a],I[b]]=[I[b],I[a]]}
+/* ===== Eigen categorieën: skin-laag (PNG 64x64 over de skin) of alleen afbeelding ===== */
+function CCAT(){return CFG.cats||{}}
+function registerCats(){for(const [k,c] of Object.entries(CCAT())){CATS[k]=c.name;if(!ACATS.includes(k))ACATS.push(k)}}
+function customTex(i){i.tex=i.wcv=null;if(i.pic){i.img=i.pic;return}const im=new Image();
+ im.onload=()=>{const c=cvs(64,64);c.getContext("2d").drawImage(im,0,0);i.layerCv=c;const t=cvs(8,20),x=t.getContext("2d");
+  x.drawImage(SKIN,8,8,8,8,0,0,8,8);x.drawImage(c,8,8,8,8,0,0,8,8);x.drawImage(c,40,8,8,8,0,0,8,8);x.drawImage(SKIN,20,20,8,12,0,8,8,12);x.drawImage(c,20,20,8,12,0,8,8,12);x.drawImage(c,20,36,8,12,0,8,8,12);
+  i.img=t.toDataURL();if(tab==="admin")admin();else draw()};im.src=i.layer}
+function skinLayers(v,L){const lay=Object.keys(L).filter(k=>k.startsWith("c_")).map(k=>L[k]).filter(i=>i.layerCv);
+ if(!lay.length&&!v._lay)return;const c=cvs(64,64),x=c.getContext("2d");x.drawImage(SKIN,0,0);lay.forEach(i=>x.drawImage(i.layerCv,0,0));v.loadSkin(c);v._lay=lay.length>0}
+let pendingLayer=null;
+$("main").addEventListener("change",e=>{const f=e.target;if(f.name!=="layerimg"||!f.files[0])return;const C=CCAT()[$("f").querySelector("[name=cat]").value];
+ if(!C){toast("First choose a custom category under Category.");f.value="";return}
+ const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{if(C.type==="skin"&&!(im.naturalWidth===64&&im.naturalHeight===64)){toast("A skin layer must be exactly 64×64 pixels.");f.value="";return}
+  pendingLayer=fr.result;toast("Image loaded. Click Save item.")};im.onerror=()=>toast("This file couldn’t be read.");im.src=fr.result};fr.readAsDataURL(f.files[0])});
+function catsBody(){const C=CCAT();return `<div class="sec"><h2>Categories</h2></div><div class="form" id="f"><label style="grid-column:1/3">Category name<input name="cname" placeholder="E.g. Hats, Masks, Clothing"></label><label style="grid-column:3/-1">Display<select name="ctype2"><option value="skin">Skin layer on the 3D player</option><option value="pic">Image only, no 3D</option></select></label><div class="full fa"><button class="btn" data-a="catadd">Add category</button></div></div>
+ <div class="tbl">${["capes","wings","emotes","ranks","modules"].map(k=>`<div class="tr" style="grid-template-columns:1fr auto auto"><b>${CATS[k]}</b><span>Built-in · ${I.filter(i=>i.cat===k).length} items</span><span></span></div>`).join("")}${Object.entries(C).map(([k,c])=>`<div class="tr" style="grid-template-columns:1fr auto auto"><b>${esc(c.name)}</b><span>${c.type==="skin"?"Skin layer":"Image"} · ${I.filter(i=>i.cat===k).length} items</span><button class="del" data-a="catdel" data-k="${k}">Delete</button></div>`).join("")}</div>
+ <p class="lab">A skin layer is a 64×64 PNG in the standard Minecraft skin format, containing only the pixels of your cosmetic. Draw hats or masks in the outer head layer and clothing in the outer body layer. The store places that layer over the player’s skin. Each category is its own slot, so players can wear one item per category at a time.</p>`}
+function addCat(){const name=fv("cname").trim();if(!name){toast("Give the category a name.");return}if(Object.values(CATS).some(v=>v.toLowerCase()===name.toLowerCase())){toast("This category already exists.");return}
+ CFG.cats={...CCAT(),["c"+Date.now().toString(36)]:{name,type:fv("ctype2")}};registerCats();unsaved=true;toast("Category "+name+" toegevoegd");draw()}
+function delCat(k){if(I.some(i=>i.cat===k)){toast("Delete or move the items in this category first.");return}const nm=CCAT()[k].name;const C={...CCAT()};delete C[k];CFG.cats=C;delete CATS[k];ACATS.splice(ACATS.indexOf(k),1);unsaved=true;toast("Category "+nm+" deleted");draw()}
+/* ===== Geanimeerde capes: sprite sheet met frames onder elkaar ===== */
+(function capeAnim(t){[hv,mv,av].forEach(v=>{const c=v&&v._cape;if(!c||!(c.frames>1)||!(c.sheet||c.frameImgs))return;const f=Math.floor((t||0)/1000*(c.fps||8))%c.frames;if(v._cf===f)return;v._cf=f;
+ const W=c.tex.width,H=c.tex.height,x=c.tex.getContext("2d");x.clearRect(0,0,W,H);c.frameImgs?x.drawImage(c.frameImgs[f],0,0,W,H):x.drawImage(c.sheet,0,f*H,W,H,0,0,W,H);v.loadCape(c.tex,{backEquipment:"cape"})});requestAnimationFrame(capeAnim)})();
+/* ===== Cape-upload: losse PNG, sprite sheet of meerdere frames (HD, bijv. 1024x512) ===== */
+const readURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
+const imgOf=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
+let pendingFrameList=null;
+$("main").addEventListener("change",async e=>{const f=e.target;if(f.name!=="capeimg"||!f.files.length)return;pendingCape=null;pendingFrameList=null;pendingFrames=1;
+ try{const files=[...f.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),urls=await Promise.all(files.map(readURL)),ims=await Promise.all(urls.map(imgOf));
+  if(files.length>1){const W=ims[0].naturalWidth,H=ims[0].naturalHeight;if(W!==H*2||ims.some(m=>m.naturalWidth!==W||m.naturalHeight!==H)){toast("All frames must be the same size and twice as wide as tall, e.g. 1024×512.");f.value="";return}
+   pendingFrameList=urls;toast(files.length+" frames loaded ("+W+"×"+H+"). Click Save item.");return}
+  const w=ims[0].naturalWidth,h=ims[0].naturalHeight,nf=h%(w/2)===0?h/(w/2):0;
+  if(nf>=1||(w===22&&h===17)){pendingCape=urls[0];pendingFrames=Math.max(1,nf);toast((nf>1?"Animated cape loaded with "+nf+" frames":"Cape loaded ("+w+"×"+h+")")+". Click Save item.");return}
+  toast("Use a cape PNG that’s twice as wide as tall, or select all frames at once.");f.value=""}catch(err){toast("This file couldn’t be read.")}});
+/* ===== Indeling: logo, lettertype, kaarten, bundel-achtergrond, secties en menu ===== */
+function UI(){return CFG.ui=Object.assign({logoA:"Alpha",logoB:"Client",font:"Outfit",cardw:180,rad:14,hero:"legendary",heroC:["#ffb12e","#b8360c"],order:["bundle","daily","rewards","ranks"],hide:[],titles:{daily:"Daily shop",rewards:"Daily reward",ranks:"Ranks"},hideTabs:[],start:"shop"},CFG.ui||{})}
+const FONTS={Outfit:":wght@400;500;600;800",Inter:":wght@400;500;600;800",Poppins:":wght@400;500;600;800",Rubik:":wght@400;500;600;800","Space Grotesk":":wght@400;500;600;700","Chakra Petch":":wght@400;500;600;700","Press Start 2P":"",Systeem:null};
+function heroBg(){if(BUNDLE.bg)return `background:var(--${BUNDLE.bg})`;const u=UI();return u.hero==="custom"?`background:linear-gradient(160deg,${u.heroC[0]},${u.heroC[1]})`:`background:var(--${u.hero})`}
+function layoutShop(M){const u=fixUI(UI());u.order.forEach(k=>{const el=M.querySelector(`[data-sec="${k}"]`);if(el){M.appendChild(el);el.style.display=(u.hide.includes(k)||(k==="bundle"&&!bundles().some(bVis)))?"none":""}})}
+function applyUI(){const u=UI(),r=document.documentElement.style;$("logo").innerHTML=esc(u.logoA)+"<span>"+esc(u.logoB)+"</span>";r.setProperty("--cardw",u.cardw+"px");r.setProperty("--rad",u.rad+"px");
+ const f=FONTS[u.font];if(typeof f==="string"&&u.font!=="Outfit"&&!document.querySelector(`link[data-font="${u.font}"]`)){const l=document.createElement("link");l.rel="stylesheet";l.dataset.font=u.font;l.href="https://fonts.googleapis.com/css2?family="+u.font.replace(/ /g,"+")+f+"&display=swap";document.head.appendChild(l)}
+ r.setProperty("--f",(u.font==="Systeem"?"":"'"+u.font+"',")+"'Segoe UI',system-ui,sans-serif");const h=document.querySelector(".hero");if(h)h.setAttribute("style",heroBg())}
+function uiBody(){const u=fixUI(UI()),secN={bundle:"Featured bundle",bundles:"Bundles",daily:"Daily shop",rewards:"Daily reward",ranks:"Ranks"};
+ return `<div class="sec"><h2>Logo and style</h2><span>Changes show up immediately</span></div><div class="form" id="f">
+ <label>Logo part 1<input name="logoA" value="${esc(u.logoA)}"></label><label>Logo part 2 (accent color)<input name="logoB" value="${esc(u.logoB)}"></label>
+ <label>Font<select name="font">${opt(Object.keys(FONTS),u.font)}</select></label><label>Store opens on<select name="start">${opt(Object.keys(CATS),u.start,k=>CATS[k])}</select></label>
+ <label style="grid-column:span 2"><span>Card size: <output id="o_cardw">${u.cardw}</output> px</span><input type="range" name="cardw" min="140" max="260" value="${u.cardw}"></label>
+ <label style="grid-column:span 2"><span>Card corner radius: <output id="o_rad">${u.rad}</output> px</span><input type="range" name="rad" min="0" max="28" value="${u.rad}"></label>
+ <label style="grid-column:span 2">Featured bundle background<select name="hero">${opt(["common","rare","epic","legendary","mythic","custom"],u.hero,k=>k==="custom"?"Custom colors":RN[k]+" gradient")}</select></label>
+ <label>Custom color 1<input type="color" name="h1" value="${u.heroC[0]}"></label><label>Custom color 2<input type="color" name="h2" value="${u.heroC[1]}"></label></div>
+ <div class="sec"><h2>Shop sections</h2><span>Order, title and visibility</span></div>
+ <div class="tbl" style="margin-bottom:20px">${u.order.map((k,j)=>`<div class="tr" style="grid-template-columns:auto 1fr auto auto"><label class="lab" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-ui="show" data-k="${k}" ${u.hide.includes(k)?"":"checked"}>Show</label>${k==="bundle"?`<b>${secN[k]}</b>`:`<input class="sin" style="width:100%" data-ui="title" data-k="${k}" value="${esc(u.titles[k])}" aria-label="Title ${secN[k]}">`}<button data-a="uup" data-k="${k}" ${j?"":"disabled"}>Move up</button><button data-a="udn" data-k="${k}" ${j<u.order.length-1?"":"disabled"}>Move down</button></div>`).join("")}</div>
+ <div class="sec"><h2>Menu tabs</h2></div><div class="form"><div class="full checks">${Object.entries(CATS).filter(([k])=>k!=="shop").map(([k,v])=>`<label class="ck"><input type="checkbox" data-ui="tab" data-k="${k}" ${u.hideTabs.includes(k)?"":"checked"}>${esc(v)}</label>`).join("")}</div></div>`}
+$("main").addEventListener("input",e=>{if(tab!=="admin"||aTab!=="ui")return;const t=e.target,u=UI(),nm=t.name,k=t.dataset.k;
+ if(["logoA","logoB","font","start","hero"].includes(nm))u[nm]=t.value;else if(nm==="cardw"||nm==="rad"){u[nm]=+t.value;$("o_"+nm).textContent=t.value}else if(nm==="h1"||nm==="h2"){u.heroC=nm==="h1"?[t.value,u.heroC[1]]:[u.heroC[0],t.value];u.hero="custom";const s=$("f").querySelector("[name=hero]");if(s)s.value="custom"}
+ else if(t.dataset.ui==="show")u.hide=t.checked?u.hide.filter(x=>x!==k):[...u.hide,k];else if(t.dataset.ui==="title")u.titles={...u.titles,[k]:t.value};else if(t.dataset.ui==="tab"){u.hideTabs=t.checked?u.hideTabs.filter(x=>x!==k):[...u.hideTabs,k];unsaved=true;draw();return}else return;
+ applyUI();unsaved=true;const p=document.querySelector('[data-a="publish"]');if(p){p.disabled=false;p.textContent="Publish changes"}});
+/* ===== Rewards v2: per dag coins en/of item, highlight, lengte en wat er na de laatste dag gebeurt ===== */
+function RW(){const R=CFG.rewards||{};R.days=(R.days||[]).map(d=>typeof d==="number"?{coins:d}:d);if(R.on==null)R.on=true;R.loop=R.loop||"restart";CFG.rewards=R;return R}
+function rPos(R){const L=R.days.length;return R.loop==="restart"?S.streak%L:Math.min(S.streak,L-1)}
+function rTile(d){const it=d.item&&byId(d.item);return (d.coins?`<b><i class="c"></i>${n(d.coins)}</b>`:"")+(it?`<small class="ri">${it.img?`<img src="${it.img}" alt="">`:""}${esc(it.name)}</small>`:"")}
+function rewardsHtml(){const R=RW();if(!R.on||!R.days.length)return "";const p=rPos(R);
+ return `<div class="sec"><h2>${esc(UI().titles.rewards)}</h2><button class="btn" id="claimBtn" ${S.claimed?"disabled":""}>${S.claimed?"Back tomorrow":"Claim"}</button></div><div class="rw">${R.days.map((d,j)=>`<div class="rd ${j<p||(S.claimed&&j===p&&R.loop==="stay"&&S.streak>=R.days.length)?"done":""} ${j===p&&!S.claimed?"now":""} ${d.big?"big":""}"><span>Day ${j+1}</span>${rTile(d)}</div>`).join("")}</div>`}
+async function claim(){const R=RW(),L=R.days.length;if(!L)return;
+ try{if(T){const r=await call("claim_daily_reward");if(!r||!r.ok){toast(r&&r.message||"You’ve already claimed today’s reward.");return}if(r.balance!=null)S.bal=r.balance;if(r.streak!=null)S.streak=r.streak;if(r.owned)S.owned=new Set(r.owned);S.claimed=true;(toast(r.message||"Reward claimed"),ntfPush(S.user,"daily","Daily reward",r.message||"Your daily reward was added."))}
+  else{const d=R.days[rPos(R)],it=d.item&&byId(d.item);S.bal+=d.coins||0;if(it)S.owned.add(it.id);S.streak++;S.claimed=true;(m=>{toast(m+" claimed");ntfPush(S.user,"daily","Daily reward","You claimed "+m+".")})([d.coins?"+"+n(d.coins)+" AlphaCoins":"",it?it.name:""].filter(Boolean).join(" and "))}}
+ catch(e){toast("No connection to the launcher.")}draw()}
+let RDRAFT=null;
+function rewardsBody(){const R=RW();if(!RDRAFT)RDRAFT=JSON.parse(JSON.stringify(R.days));const D=RDRAFT,tot=D.reduce((s,d)=>s+(+d.coins||0),0);
+ return `<div class="form" id="f"><label class="ck" style="grid-column:1/3"><input type="checkbox" name="ron" ${R.on?"checked":""}>Show daily reward in the shop</label><label style="grid-column:3/-1">After the last day<select name="rloop">${opt(["restart","stay"],R.loop,k=>k==="restart"?"Start again at day 1":"Keep giving the last day’s reward")}</select></label>
+ <div class="full"><span class="lab">Quick setup</span><div class="checks">${[[7,"7 days"],[14,"14 days"],[30,"30 days"]].map(([v,l])=>`<button class="kb ${D.length===v?"on":""}" data-a="rlen" data-k="${v}">${l}</button>`).join("")}</div></div></div>
+ <div class="sec"><h2>Days</h2><span>${D.length} days · ${n(tot)} coins in total</span></div>
+ <div class="tbl" style="margin-bottom:14px">${D.map((d,j)=>`<div class="tr" style="grid-template-columns:64px 110px 1fr auto auto"><b>Day ${j+1}</b><input class="sin" style="width:100%" type="number" min="0" data-rd="coins" data-k="${j}" value="${d.coins||0}" aria-label="Coins for day ${j+1}"><select class="sin" style="width:100%" data-rd="item" data-k="${j}" aria-label="Item for day ${j+1}"><option value="">No item</option>${opt(I.map(i=>i.id),d.item||"",id=>esc(byId(id).name))}</select><label class="lab" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-rd="big" data-k="${j}" ${d.big?"checked":""}>Highlight</label><button class="del" data-a="rdel" data-k="${j}" ${D.length>1?"":"disabled"}>Delete</button></div>`).join("")}</div>
+ <div class="fa" style="margin-bottom:14px"><button class="btn ghost" data-a="radd">Add day</button><button class="btn" data-a="rsave">Save rewards</button></div>
+ <p class="lab">Each day can give coins, an item, or both. Highlighted days stand out in the shop, for example a big reward on day 7. Players who skip a day start again at day 1; your server tracks this in claim_daily_reward.</p>`}
+function saveRewards(){const R=RW(),f=$("f");R.on=f.querySelector("[name=ron]").checked;R.loop=f.querySelector("[name=rloop]").value;
+ R.days=RDRAFT.map(d=>{const o={coins:Math.max(0,Math.round(+d.coins||0))};if(d.item)o.item=d.item;if(d.big)o.big=true;return o});RDRAFT=null;unsaved=true;toast("Rewards saved");admin()}
+$("main").addEventListener("input",e=>{const t=e.target,q=t.dataset.rd;if(!q||!RDRAFT)return;const d=RDRAFT[+t.dataset.k];if(!d)return;
+ if(q==="coins")d.coins=Math.max(0,+t.value||0);else if(q==="item"){if(t.value)d.item=t.value;else delete d.item}else if(q==="big")d.big=t.checked});
+/* ===== Bundles v2: meerdere bundels, uitgelicht, vaste prijs of korting, einddatum ===== */
+let BED=null;
+function fixUI(u){if(!u.order.includes("bundles"))u.order.splice(Math.max(0,u.order.indexOf("bundle")+1),0,"bundles");if(!u.titles.bundles)u.titles={...u.titles,bundles:"Bundles"};return u}
+function bundles(){if(!CFG.bundles){CFG.bundles=[{id:BUNDLE.id,name:BUNDLE.name,desc:BUNDLE.desc,items:[...BUNDLE.items],price:BUNDLE.price,bg:"legendary"}];CFG.featured=BUNDLE.id}return CFG.bundles}
+const bFull=b=>b.items.filter(byId).reduce((s,id)=>s+byId(id).price,0);
+const bPrice=b=>b.mode==="pct"?Math.round(bFull(b)*(1-(b.pct||0)/100)):(b.price||0);
+const bVis=b=>!b.hidden&&b.items.some(byId)&&(!b.until||Date.now()<new Date(b.until).getTime());
+function syncFeatured(){const L=bundles(),fe=activeEvents().find(e=>e.bundle),fid=fe?fe.bundle:CFG.featured,b=L.find(x=>x.id===fid&&bVis(x))||L.find(bVis);if(b){for(const k in BUNDLE)delete BUNDLE[k];Object.assign(BUNDLE,JSON.parse(JSON.stringify(b)),{price:bPrice(b)})}}
+function bundlesHtml(){const L=bundles().filter(b=>bVis(b)&&b.id!==BUNDLE.id);if(!L.length)return "";
+ return `<div class="sec"><h2>${esc(fixUI(UI()).titles.bundles)}</h2></div><div class="bgrid">${L.map(b=>{const full=bFull(b),p=bPrice(b),own=b.items.every(id=>S.owned.has(id)),its=b.items.map(byId).filter(Boolean);
+  return `<div class="bcard" style="background:var(--${b.bg||"epic"})">${full>p?`<span class="sbadge">-${Math.round((1-p/full)*100)}%</span>`:""}<h3>${esc(b.name)}</h3>${b.desc?`<p>${esc(b.desc)}</p>`:""}<div class="bits">${its.map(i=>`<span title="${esc(i.name)}">${i.img?`<img src="${i.img}" alt="${esc(i.name)}">`:esc(i.name)}</span>`).join("")}</div>
+  <div class="buyrow"><button class="btn" data-bb="${b.id}" ${own||S.bal<p?"disabled":""}>${own?"Owned":"Buy"}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}${full>p?` <span class="old">${n(full)}</span>`:""}</span>${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}).join("")}</div>`}
+async function buyB(id){const b=bundles().find(x=>x.id===id);if(!b)return;const p=bPrice(b),ids=b.items.filter(x=>byId(x)&&!S.owned.has(x));if(!ids.length||S.bal<p)return;
+ try{const ok=T?await call("purchase",{id:b.id}):true;if(!ok){toast("Purchase failed. Check your balance and try again.");return}
+  S.bal-=p;PUR.unshift({player:S.user,itemId:b.id,name:b.name,cat:"bundles",price:p,at:new Date().toISOString()});ids.forEach(x=>S.owned.add(x));toast(b.name+" bought")}
+ catch(e){toast("No connection to the launcher.")}draw()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-bb]");if(b&&!b.disabled)buyB(b.dataset.bb)});
+function bundlesBody(){const L=bundles();
+ if(BED){const b=BED;return `<div class="sec"><h2>${b._new?"New bundle":"Edit bundle"}</h2></div><div class="form" id="f">
+ <label style="grid-column:1/3">Name<input name="bn" value="${esc(b.name)}" placeholder="E.g. Winter Bundle"></label><label style="grid-column:3/-1">Background<select name="bbg">${opt(["common","rare","epic","legendary","mythic"],b.bg||"legendary",k=>RN[k]+" gradient")}</select></label>
+ <label class="full">Description<input name="bd" value="${esc(b.desc||"")}"></label>
+ <label>Pricing<select name="bm">${opt(["price","pct"],b.mode||"price",k=>k==="price"?"Fixed price":"Discount on items")}</select></label><label>Fixed price<input name="bp" type="number" min="0" value="${b.price||0}"></label><label>Discount %<input name="bpct" type="number" min="0" max="90" value="${b.pct||20}"></label><label>Items bought separately<input value="${n(bFull(b))}" disabled></label>
+ <label style="grid-column:1/3">Available until (empty = always)<input name="bu" type="datetime-local" value="${b.until||""}"></label><label class="ck" style="grid-column:3/-1"><input type="checkbox" name="bh" ${b.hidden?"checked":""}>Hide in the store</label>
+ <div class="full"><span class="lab">Items in the bundle (at least 2)</span><div class="checks">${checks(I,b.items)}</div></div>
+ <div class="full fa"><button class="btn ghost" data-a="bcancel">Cancel</button><button class="btn" data-a="bsave">Save bundle</button></div></div>`}
+ return `<div class="sec"><h2>Bundles</h2><button class="btn" data-a="bnew">New bundle</button></div><div class="tbl">${L.map(b=>{const st=!bVis(b)?(b.hidden?"Hidden":"Expired or empty"):b.id===CFG.featured?"Featured":"Active";
+  return `<div class="tr" style="grid-template-columns:14px 1.5fr 1fr 1fr auto auto auto"><span class="sw" style="background:var(--${b.bg||"legendary"})"></span><b>${esc(b.name)}</b><span>${b.items.length} items · ${n(bPrice(b))}</span><span>${st}</span><button data-a="bfeat" data-k="${b.id}" ${b.id===CFG.featured?"disabled":""}>Make featured</button><button data-a="bedit" data-k="${b.id}">Edit</button>${delId===b.id?`<button class="del" data-a="bdelok" data-k="${b.id}">Are you sure?</button>`:`<button class="del" data-a="bdel" data-k="${b.id}">Delete</button>`}</div>`}).join("")||"<p class='empty' style='padding:16px'>No bundles yet.</p>"}</div>
+ <p class="lab" style="margin-top:12px">The featured bundle is shown large at the top of the shop. All other active bundles appear in the Bundles section, which you can move or rename under Layout.</p>`}
+function saveBundleV2(){const f=$("f"),g=k=>f.querySelector(`[name=${k}]`).value,name=g("bn").trim();if(!name){toast("Give the bundle a name.");return}
+ const items=picked().filter(byId);if(items.length<2){toast("A bundle needs at least 2 items.");return}
+ const b=BED;Object.assign(b,{name,desc:g("bd"),bg:g("bbg"),mode:g("bm"),price:Math.max(0,Math.round(+g("bp")||0)),pct:Math.min(90,Math.max(0,Math.round(+g("bpct")||0))),until:g("bu")||null,hidden:f.querySelector("[name=bh]").checked,items});
+ const L=bundles();if(b._new){delete b._new;L.push(b);if(!CFG.featured)CFG.featured=b.id}else{const k=L.findIndex(x=>x.id===b.id);if(k>=0)L[k]=b}BED=null;unsaved=true;toast(name+" saved");admin()}
+/* ===== Dashboard ===== */
+function dashBody(){const now=Date.now(),wk=PUR.filter(p=>now-new Date(p.at)<7*864e5),today=PUR.filter(p=>new Date(p.at).toDateString()===new Date().toDateString()),soon=t=>t&&new Date(t)-now>0&&new Date(t)-now<3*864e5,warn=[];
+ if(unsaved)warn.push(["You have unpublished changes.","publish"]);
+ {const au=xAudit().filter(x=>x[0]==="warn").length;if(au)warn.push([`The store audit found ${au} thing${au>1?"s":""} to fix.`,"audit"])}
+ I.filter(i=>(i.cat==="capes"||i.cat==="wings"||CCAT()[i.cat])&&!i.img).forEach(i=>warn.push([`${i.name} has no image.`,"items"]));
+ I.filter(i=>soon(i.until)).forEach(i=>warn.push([`${i.name} stops being available in ${left(i.until)}.`,"items"]));
+ if(soon(CFG.saleEnd))warn.push([`The sale ends in ${left(CFG.saleEnd)}.`,"sales"]);
+ bundles().filter(b=>!b.hidden&&!bVis(b)).forEach(b=>warn.push([`Bundle ${b.name} has expired or has no items.`,"bundle"]));
+ if(!bundles().some(bVis))warn.push(["There is no active bundle, so the featured section is hidden.","bundle"]);
+ return `<div class="kpis">${[["Items in store",n(I.filter(vis).length)],["Active bundles",n(bundles().filter(bVis).length)],["Coins spent (7 days)",n(wk.reduce((s,p)=>s+p.price,0))],["Purchases today",n(today.length)]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="two" style="margin-bottom:14px"><div class="panel"><span class="lab">Needs attention</span>${warn.length?warn.slice(0,8).map(([t,k])=>`<div class="lr"><span style="color:var(--text)">${esc(t)}</span>${k==="publish"?`<button class="kb" data-a="publish">Publish</button>`:`<button class="kb" data-a="sub" data-k="${k}">Open</button>`}</div>`).join(""):"<p class='empty'>Everything looks good.</p>"}</div>
+ <div class="panel"><span class="lab">Quick actions</span><div class="checks" style="margin-top:10px">${[["items","Add item"],["bundle","New bundle"],["sales","Start a sale"],["codes","Create code"],["notice","Post announcement"],["players","Manage players"],["pricing","Adjust pricing"],...(S.founder?[["bank","Open the Bank"]]:[]),["changes","Review changes"]].map(([k,l])=>`<button class="kb" data-a="qa" data-k="${k}">${l}</button>`).join("")}</div></div></div>
+ <div class="two"><div class="panel"><span class="lab">Latest purchases</span>${PUR.slice(0,5).map(p=>`<div class="lr"><span style="color:var(--text)">${esc(p.player)} · ${esc(p.name||p.itemId)}</span><span>${n(p.price)}</span></div>`).join("")||"<p class='empty'>No purchases yet.</p>"}</div>
+ <div class="panel"><span class="lab">Latest admin activity</span>${LOG.slice(0,5).map(l=>`<div class="lr"><span style="color:var(--text)">${esc(l.text)}</span><span>${new Date(l.at).toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"})}</span></div>`).join("")||"<p class='empty'>No activity yet.</p>"}</div></div>`}
+/* ===== Items v2: zoeken, filter, dupliceren en bulk-acties ===== */
+let IQ="",ICAT="all",SEL=new Set(),BKDEL=0;
+let iList=()=>I.filter(i=>(ICAT==="all"||i.cat===ICAT)&&i.name.toLowerCase().includes(IQ.toLowerCase()));
+function itemsBody(){const e=editId==="new"?{cat:"capes",name:"",rar:"common",price:500,desc:""}:editId?byId(editId):null,L=iList(),G="grid-template-columns:22px 14px 2fr 1fr 1fr 1fr auto auto auto";
+ return `<div class="sec"><h2>Items</h2><button class="btn" data-a="new">New item</button></div>${e?form(e):""}
+ <div class="form"><label style="grid-column:1/3">Search items<input data-iq="1" value="${esc(IQ)}" placeholder="Name"></label><label style="grid-column:3/-1">Category<select data-icat="1"><option value="all">All categories</option>${opt(ACATS,ICAT,k=>CATS[k])}</select></label></div>
+ ${SEL.size?`<div class="bulk"><b>${SEL.size} selected</b><button class="kb" data-a="bk" data-k="hide">Hide</button><button class="kb" data-a="bk" data-k="show">Show</button><button class="kb" data-a="bk" data-k="new">Mark as new</button><button class="kb" data-a="bk" data-k="unnew">Remove new</button>
+  <label class="lab" style="flex-direction:row;align-items:center;gap:6px">Price <input class="sin" id="bkp" type="number" min="1" max="90" value="10">%</label><button class="kb" data-a="bk" data-k="up">Raise</button><button class="kb" data-a="bk" data-k="down">Lower</button>
+  <select class="sin" id="bkr" style="width:auto" aria-label="Rarity">${opt(RARS,"rare",k=>RN[k])}</select><button class="kb" data-a="bk" data-k="rar">Set rarity</button><button class="kb del" data-a="bk" data-k="del">${BKDEL?"Click again to delete":"Delete"}</button><button class="kb" data-a="bk" data-k="clear">Clear selection</button></div>`:""}
+ <div class="tbl"><div class="tr" style="${G}"><input type="checkbox" data-selall="1" ${L.length&&L.every(i=>SEL.has(i.id))?"checked":""} aria-label="Select all"><span></span><b>${L.length} items</b><span>Category</span><span>Rarity</span><span>Price</span><span></span><span></span><span></span></div>
+ ${L.map(i=>`<div class="tr" style="${G}"><input type="checkbox" data-sel="${i.id}" ${SEL.has(i.id)?"checked":""} aria-label="Select ${esc(i.name)}"><span class="sw" style="background:var(--${i.rar})"></span><b>${esc(i.name)}${i.hidden?' <small style="color:var(--muted);font-weight:400">· hidden</small>':""}${i.isnew?' <small style="color:var(--acc);font-weight:600">· new</small>':""}</b><span>${CATS[i.cat]||i.cat}</span><span>${RN[i.rar]}</span><span>${n(i.price)}${i.sale?` (−${i.sale}%)`:""}</span><button data-a="edit" data-k="${i.id}">Edit</button><button data-a="dup" data-k="${i.id}">Duplicate</button>${delId===i.id?`<button class="del" data-a="delok" data-k="${i.id}">Are you sure?</button>`:`<button class="del" data-a="del" data-k="${i.id}">Delete</button>`}</div>`).join("")||"<p class='empty' style='padding:16px'>No items match your search.</p>"}</div>`}
+function bulk(k){const ids=[...SEL].filter(byId);if(k==="clear"){SEL.clear();BKDEL=0;return}if(!ids.length)return;const it=ids.map(byId);
+ if(k==="del"){if(!BKDEL){BKDEL=1;return}ids.forEach(removeItem);SEL.clear();BKDEL=0;toast(ids.length+" items deleted");return}BKDEL=0;
+ if(k==="hide")it.forEach(i=>i.hidden=true);if(k==="show")it.forEach(i=>delete i.hidden);if(k==="new")it.forEach(i=>i.isnew=true);if(k==="unnew")it.forEach(i=>delete i.isnew);
+ if(k==="up"||k==="down"){const p=Math.min(90,Math.abs(+$("bkp").value||0))/100*(k==="up"?1:-1);it.forEach(i=>i.price=Math.max(0,Math.round(i.price*(1+p)/10)*10))}
+ if(k==="rar"){const r=$("bkr").value;it.forEach(i=>i.rar=r)}
+ unsaved=true;toast({hide:"Hidden",show:"Made visible",new:"Marked as new",unnew:"New label removed",up:"Prices raised",down:"Prices lowered",rar:"Rarity changed"}[k]+" for "+ids.length+" items")}
+function dupItem(id){const s=byId(id);if(!s)return;const c=JSON.parse(JSON.stringify({...s,tex:null,img:null,wcv:null,sheet:null,frameImgs:null,layerCv:null}));
+ c.id=s.cat.replace(/s$/,"")+"_"+Date.now().toString(36);c.name=s.name+" (copy)";I.splice(I.indexOf(s)+1,0,c);if(c.cape||c.layer||c.pic||c.capeImg||c.capeFrames)texFor(c);editId=c.id;delId=null;unsaved=true;toast(s.name+" duplicated")}
+$("main").addEventListener("input",e=>{if(tab!=="admin"||aTab!=="items")return;const t=e.target;
+ if(t.dataset.iq){IQ=t.value;admin();const q=document.querySelector("[data-iq]");q.focus();q.setSelectionRange(q.value.length,q.value.length);return}
+ if(t.dataset.icat){ICAT=t.value;admin();return}
+ if(t.dataset.sel){t.checked?SEL.add(t.dataset.sel):SEL.delete(t.dataset.sel);BKDEL=0;admin();return}
+ if(t.dataset.selall){iList().forEach(i=>t.checked?SEL.add(i.id):SEL.delete(i.id));BKDEL=0;admin()}});
+/* ===== Events: geplande sales, mededelingen en uitgelichte bundels ===== */
+let EVED=null;
+const evs=()=>CFG.events||[],fmtD=t=>t?new Date(t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"open";
+function evState(e){const t=Date.now(),s=e.start?new Date(e.start).getTime():0,en=e.end?new Date(e.end).getTime():Infinity;return t<s?"Scheduled":t>en?"Ended":"Live"}
+function activeEvents(){return evs().filter(e=>evState(e)==="Live")}
+function evPct(i){let m=0;activeEvents().forEach(e=>{if(e.pct&&(e.cat==="all"||e.cat===i.cat))m=Math.max(m,e.pct)});return m}
+function noticeHtml(){const mb=xMaintOn()?`<div class="notice" style="border-color:#ff4f4f;background:#ff4f4f22">Maintenance mode is on. Players see: “${esc(CFG.maint.msg||"We’ll be back soon.")}”</div>`:"";return mb+noticeHtml2()}
+function noticeHtml2(){const t=activeEvents().filter(e=>e.notice).map(e=>e.notice);if(CFG.notice&&CFG.notice.on&&CFG.notice.text)t.push(CFG.notice.text);return t.map(x=>`<div class="notice">${esc(x)}</div>`).join("")}
+function eventsBody(){if(EVED){const e=EVED;return `<div class="sec"><h2>${e._new?"New event":"Edit event"}</h2></div><div class="form" id="f">
+ <label class="full">Name<input name="en" value="${esc(e.name)}" placeholder="E.g. Winter Sale"></label>
+ <label style="grid-column:1/3">Starts (empty = now)<input name="es" type="datetime-local" value="${e.start||""}"></label><label style="grid-column:3/-1">Ends (empty = no end)<input name="ee" type="datetime-local" value="${e.end||""}"></label>
+ <label>Discount %<input name="ep" type="number" min="0" max="90" value="${e.pct||0}"></label><label>Discount applies to<select name="ec">${opt(["all",...ACATS],e.cat||"all",k=>k==="all"?"Everything":CATS[k])}</select></label>
+ <label style="grid-column:3/-1">Featured bundle during the event<select name="eb"><option value="">Don’t change</option>${opt(bundles().map(b=>b.id),e.bundle||"",id=>esc(bundles().find(b=>b.id===id).name))}</select></label>
+ <label class="full">Announcement during the event (optional)<input name="et" value="${esc(e.notice||"")}" placeholder="E.g. Winter Sale: 25% off everything!"></label>
+ <div class="full fa"><button class="btn ghost" data-a="evcancel">Cancel</button><button class="btn" data-a="evsave">Save event</button></div></div>`}
+ return `<div class="sec"><h2>Events</h2><button class="btn" data-a="evnew">New event</button></div><div class="tbl">${evs().map(e=>`<div class="tr" style="grid-template-columns:1.4fr 1.6fr 1fr auto auto"><b>${esc(e.name)}</b><span>${fmtD(e.start)} – ${fmtD(e.end)}</span><span>${evState(e)}${e.pct?" · −"+e.pct+"%":""}</span><button data-a="evedit" data-k="${e.id}">Edit</button><button class="del" data-a="evdel" data-k="${e.id}">Delete</button></div>`).join("")||"<p class='empty' style='padding:16px'>No events yet.</p>"}</div>
+ <p class="lab" style="margin-top:12px">Events switch on and off by themselves. While an event is live, its discount, announcement and featured bundle apply in the store. If an item also has its own sale, the bigger discount wins.</p>`}
+function saveEvent(){const f=$("f"),g=k=>f.querySelector(`[name=${k}]`).value,name=g("en").trim();if(!name){toast("Give the event a name.");return}const s=g("es"),en=g("ee");if(s&&en&&new Date(en)<=new Date(s)){toast("The end must be after the start.");return}
+ const e=EVED;Object.assign(e,{name,start:s||null,end:en||null,pct:Math.min(90,Math.max(0,Math.round(+g("ep")||0))),cat:g("ec"),bundle:g("eb")||null,notice:g("et").trim()});
+ const L=evs().slice();if(e._new){delete e._new;L.push(e)}else{const k=L.findIndex(x=>x.id===e.id);if(k>=0)L[k]=e}CFG.events=L;EVED=null;unsaved=true;toast("Event "+name+" saved");admin()}
+/* ===== Codes genereren ===== */
+let GENOUT="";
+function codesBody(){return codesBody_base()+`<div class="sec" style="margin-top:28px"><h2>Generate codes</h2><span>Unique codes, each usable once</span></div><div class="form" id="g"><label>Prefix<input name="gpre" placeholder="WINTER"></label><label>How many<input name="gcnt" type="number" min="1" max="500" value="25"></label><label>Reward<select name="gtype"><option value="coins">AlphaCoins</option><option value="item">Item</option></select></label><label>Coins (for AlphaCoins)<input name="gamt" type="number" min="1" value="250"></label>
+ <label style="grid-column:1/3">Item (for item)<select name="gitem">${opt(I.map(i=>i.id),"",id=>esc(byId(id).name))}</select></label><div class="fa" style="grid-column:3/-1;align-items:end"><button class="btn" data-a="gen">Generate</button></div>${GENOUT?`<label class="full">Generated codes (copy and share)<textarea readonly>${esc(GENOUT)}</textarea></label>`:""}</div>`}
+async function genCodes(){const g=$("g"),v=k=>g.querySelector(`[name=${k}]`).value,pre=v("gpre").trim().toUpperCase().replace(/[^A-Z0-9]/g,""),cnt=Math.min(500,Math.max(1,Math.round(+v("gcnt")||0))),type=v("gtype"),out=[];
+ const rnd6=()=>crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,"0").slice(-6);
+ for(let j=0;j<cnt;j++){let c;do{c=(pre?pre+"-":"")+rnd6()}while(CODES.some(x=>x.code===c)||out.some(x=>x.code===c));out.push({code:c,type,value:type==="coins"?Math.max(1,Math.round(+v("gamt")||0)):v("gitem"),max:1,used:0})}
+ try{await call("admin_save_codes",{codes:out});CODES.push(...out);GENOUT=out.map(c=>c.code).join("\n");toast(cnt+" codes generated")}catch(e){toast("Failed to generate codes.")}admin()}
+/* ===== Versies: snapshot bij elke publicatie ===== */
+let VERS=[],VRES=null,VRL=0;
+function versionsBody(){return `<div class="sec"><h2>Versions</h2><span>Saved every time you publish</span></div><div class="tbl">${VERS.map((v,j)=>`<div class="tr" style="grid-template-columns:1fr 1fr 1fr auto"><b>${fmtD(v.at)}${v.note?`<small style="display:block;color:var(--muted);font-weight:400">${esc(v.note)}</small>`:""}</b><span>${esc(v.by)}</span><span>${v.config.items.length} items</span><button data-a="vres" data-k="${j}">${VRES===j?"Click again to restore":"Restore"}</button></div>`).join("")||"<p class='empty' style='padding:16px'>No versions yet. Each publish creates one.</p>"}</div>
+ <p class="lab" style="margin-top:12px">Restoring loads that version into the admin panel. Click Publish changes afterwards to make it live.</p>`}
+function restoreV(j){if(VRES!==j){VRES=j;admin();return}VRES=null;applyConfig(JSON.parse(JSON.stringify(VERS[j].config)));unsaved=true;toast("Version from "+fmtD(VERS[j].at)+" restored");draw()}
+/* ===== Voorraad, refunds, cadeaus en onderhoudsmodus ===== */
+const soldN=i=>i.sold!=null?i.sold:PUR.filter(p=>p.itemId===i.id&&!p.refunded).length,soldOut=i=>i.stock>0&&soldN(i)>=i.stock;
+function stockHtml(i){if(!(i.stock>0))return "";const r=Math.max(0,i.stock-soldN(i));return `<span class="until" style="color:${r?"var(--coin)":"#ff8a8a"}">${r?r+" of "+i.stock+" left":"Sold out"}</span>`}
+let REFK=null;
+async function refund(j){const p=PUR[j];if(!p||p.refunded)return;if(REFK!==j){REFK=j;admin();return}REFK=null;
+ try{await call("admin_refund",{purchase:p});p.refunded=true;const pl=PL.find(x=>x.username===p.player);if(pl){pl.balance+=p.price;pl.owned=pl.owned.filter(x=>x!==p.itemId)}
+  if(p.player===S.user&&!T){S.bal+=p.price;S.owned.delete(p.itemId)}toast("Refunded "+n(p.price)+" coins to "+p.player)}catch(e){toast("Refund failed. Please try again.")}admin()}
+function settingsBody(){const m=CFG.maint||{};return `<div class="form" id="f"><label class="ck full"><input type="checkbox" name="sgift" ${CFG.gifting?"checked":""}>Let players gift items to friends</label><label class="ck full"><input type="checkbox" name="smaint" ${m.on?"checked":""}>Maintenance mode: close the store for players</label>
+ <label class="full">Message while the store is closed<input name="smsg" value="${esc(m.msg||"")}" placeholder="We’re updating the store. Back soon!"></label><div class="full fa"><button class="btn" data-a="setsave">Save settings</button></div></div>
+ <p class="lab">Admins still see the store during maintenance, with a red banner on top. Gifts go through gift_item({itemId,to}) in your launcher, which returns {ok,message,balance}.</p>`}
+function saveSettings(){const f=$("f");CFG.gifting=f.querySelector("[name=sgift]").checked;CFG.maint={...(CFG.maint||{}),on:f.querySelector("[name=smaint]").checked,msg:f.querySelector("[name=smsg]").value.trim()};unsaved=true;toast("Settings saved");draw()}
+$("mgift").onclick=()=>{if(!cur)return;$("gmn").textContent=cur.name;$("gm").classList.add("show");$("gin").focus()};
+$("gno").onclick=()=>$("gm").classList.remove("show");
+$("gok").onclick=async()=>{const to=$("gin").value.trim(),i=cur;if(!to||!i)return;const p=eff(i);if(S.bal<p){toast("Not enough coins for this gift.");return}
+ try{if(T){const r=await call("gift_item",{itemId:i.id,to});if(!r||!r.ok){toast(r&&r.message||"Gift failed. Check the Alpha Account name and try again.");return}if(r.balance!=null)S.bal=r.balance}else S.bal-=p;
+  PUR.unshift({player:S.user,itemId:i.id,name:i.name+" (gift to "+to+")",cat:i.cat,price:p,at:new Date().toISOString()});$("gm").classList.remove("show");$("gin").value="";toast("Gift sent to "+to)}
+ catch(e){toast("No connection to the launcher.")}if(cur)fillBuy();draw()};
+$("gin").onkeydown=e=>{if(e.key==="Enter")$("gok").click()};
+/* ===== Admin extras: Insights, Economy, Pricing, Drops, Audit, Changes, Export ===== */
+let BASE=null,INP=30,XE={amt:500,tgt:"all",below:200},ECONC=0,XP={cat:"all",round:50},XD={item:"",at:"",isnew:true},DISC=0,EXPK="purchases";
+const xclone=o=>JSON.parse(JSON.stringify(o)),xname=id=>(byId(id)||{}).name||id,xq=s=>document.querySelector(s);
+const xsnap=()=>{try{bundles();UI();BASE=JSON.stringify(cfgJSON())}catch(e){}};
+$("adminBtn").addEventListener("click",()=>{if(!BASE||!unsaved)xsnap()});
+
+/* ---------- Insights ---------- */
+function insightsBody(){
+ const from=INP?Date.now()-INP*864e5:0,all=PUR.filter(p=>new Date(p.at).getTime()>=from),L=all.filter(p=>!p.refunded),rev=L.reduce((s,p)=>s+p.price,0);
+ const per={};L.forEach(p=>{const t=per[p.itemId]=per[p.itemId]||{c:0,v:0};t.c++;t.v+=p.price});
+ const live=I.filter(vis),never=live.filter(i=>!per[i.id]),refRate=all.length?Math.round(all.filter(p=>p.refunded).length/all.length*100):0;
+ const top=Object.entries(per).sort((a,b)=>b[1].v-a[1].v).slice(0,6),topMax=Math.max(1,...top.map(t=>t[1].v));
+ const byR={};L.forEach(p=>{const r=(byId(p.itemId)||{}).rar||"unknown";byR[r]=(byR[r]||0)+p.price});
+ const hrs=Array(24).fill(0);L.forEach(p=>hrs[new Date(p.at).getHours()]++);const hm=Math.max(1,...hrs);
+ const low=I.filter(i=>i.stock>0&&!soldOut(i)&&i.stock-soldN(i)<=Math.max(3,Math.ceil(i.stock*.2))),gone=I.filter(soldOut);
+ return `<div class="sec"><h2>Insights</h2><div class="checks" style="margin:0">${[[7,"7 days"],[30,"30 days"],[0,"All time"]].map(([v,l])=>`<button class="kb ${INP===v?"on":""}" data-a="x_per" data-k="${v}">${l}</button>`).join("")}</div></div>
+ <div class="kpis">${[["Revenue (coins)",n(rev)],["Units sold",n(L.length)],["Items never sold",n(never.length)],["Refund rate",refRate+"%"]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="two" style="margin-bottom:14px"><div class="panel"><span class="lab">Top items by revenue</span>${top.map(([id,t],j)=>`<div class="lr"><span>${j+1}. ${esc(xname(id))}</span><span>${t.c}× · ${n(t.v)}</span></div><div class="meter"><i style="width:${t.v/topMax*100}%"></i></div>`).join("")||"<p class='empty'>No purchases in this period.</p>"}</div>
+ <div class="panel"><span class="lab">Revenue by rarity</span>${Object.entries(byR).sort((a,b)=>b[1]-a[1]).map(([r,v])=>`<div class="lr"><span>${RN[r]||r}</span><span>${Math.round(v/Math.max(1,rev)*100)}% · ${n(v)}</span></div><div class="meter"><i style="width:${v/Math.max(1,rev)*100}%;background:var(--${RN[r]?r:"acc"})"></i></div>`).join("")||"<p class='empty'>No purchases in this period.</p>"}</div></div>
+ <div class="panel"><span class="lab">Purchases by hour of day (your local time)</span><div class="bars" style="height:100px">${hrs.map((v,h)=>`<div title="${h}:00 · ${v} purchases" style="height:${Math.max(2,v/hm*100)}%"></div>`).join("")}</div><div class="lr" style="margin-top:6px"><span>00:00</span><span>12:00</span><span>23:00</span></div></div>
+ <div class="two"><div class="panel"><span class="lab">Never sold in this period (${never.length})</span>${never.slice(0,8).map(i=>`<div class="lr"><span style="color:var(--text)">${esc(i.name)} <small style="color:var(--muted)">· ${n(i.price)}</small></span>${i.sale?`<span>−${i.sale}% sale</span>`:`<button class="kb" data-a="x_sale" data-k="${i.id}">−20% sale</button>`}</div>`).join("")||"<p class='empty'>Every visible item sold at least once.</p>"}${never.length>8?`<p class="lab" style="margin-top:8px">+ ${never.length-8} more</p>`:""}</div>
+ <div class="panel"><span class="lab">Limited stock</span>${low.map(i=>`<div class="lr"><span style="color:var(--text)">${esc(i.name)}</span><span style="color:var(--coin)">${i.stock-soldN(i)} of ${i.stock} left</span></div>`).join("")}${gone.map(i=>`<div class="lr"><span style="color:var(--text)">${esc(i.name)}</span><span style="color:#ff8a8a">Sold out</span></div>`).join("")}${low.length||gone.length?"":"<p class='empty'>No limited items are running low.</p>"}</div></div>`}
+
+/* ---------- Economy ---------- */
+function econTargets(){return XE.tgt==="low"?PL.filter(p=>p.balance<XE.below):PL}
+function economyBody(){
+ const bal=PL.reduce((s,p)=>s+p.balance,0),sorted=PL.map(p=>p.balance).sort((a,b)=>a-b),med=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
+ const sp30=PUR.filter(p=>!p.refunded&&Date.now()-new Date(p.at)<30*864e5),sp={};sp30.forEach(p=>sp[p.player]=(sp[p.player]||0)+p.price);
+ const rich=[...PL].sort((a,b)=>b.balance-a.balance).slice(0,5),spenders=Object.entries(sp).sort((a,b)=>b[1]-a[1]).slice(0,5),tg=econTargets();
+ return `<div class="sec"><h2>Economy</h2><span>Coins in the player economy</span></div>
+ <div class="kpis">${[["Players",n(PL.length)],["Coins in circulation",n(bal)],["Median balance",n(med)],["Coins spent (30 days)",n(sp30.reduce((s,p)=>s+p.price,0))]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="two" style="margin-bottom:14px"><div class="panel"><span class="lab">Highest balances</span>${rich.map((p,j)=>`<div class="lr"><span>${j+1}. ${esc(p.username)}</span><span>${n(p.balance)}</span></div>`).join("")||"<p class='empty'>No players loaded.</p>"}</div>
+ <div class="panel"><span class="lab">Top spenders (30 days)</span>${spenders.map(([u,v],j)=>`<div class="lr"><span>${j+1}. ${esc(u)}</span><span>${n(v)}</span></div>`).join("")||"<p class='empty'>No purchases yet.</p>"}</div></div>
+ <div class="sec"><h2>Give coins to many players</h2><span>Event rewards, compensation, welcome bonuses</span></div>
+ <div class="form" id="f"><label>Coins per player<input name="gamt" data-xe="amt" type="number" min="1" value="${XE.amt}"></label>
+ <label>Who gets them<select name="gtgt" data-xe="tgt"><option value="all" ${XE.tgt==="all"?"selected":""}>Every player</option><option value="low" ${XE.tgt==="low"?"selected":""}>Players with a low balance</option></select></label>
+ <label>Balance below (low balance only)<input name="gbelow" data-xe="below" type="number" min="1" value="${XE.below}" ${XE.tgt==="low"?"":"disabled"}></label>
+ <div class="fa" style="align-items:end"><button class="btn ${ECONC?"":""}" data-a="x_give" ${tg.length?"":"disabled"}>${ECONC?`Confirm: ${n(XE.amt)} coins to ${tg.length} players`:`Give coins (${tg.length} players)`}</button></div></div>
+ <p class="lab">Uses admin_give_coins for each player in the list. It asks for a second click before sending, and every action shows up in the activity log.</p>`}
+async function xgive(){const tg=econTargets(),amt=Math.max(0,Math.round(+XE.amt||0));if(!amt||!tg.length)return;let ok=0,fail=0;
+ for(const p of tg){try{await call("admin_give_coins",{playerId:p.id,amount:amt});p.balance+=amt;if(p.username===S.user&&!T)S.bal+=amt;ok++}catch(e){fail++}}
+ toast(`${n(amt)} coins given to ${ok} players`+(fail?` (${fail} failed)`:""));admin()}
+
+/* ---------- Pricing ---------- */
+function pricingBody(){
+ const rows=RARS.map(r=>{const L=I.filter(i=>i.rar===r&&(XP.cat==="all"||i.cat===XP.cat)),ps=L.map(i=>i.price);return{r,c:L.length,min:ps.length?Math.min(...ps):0,max:ps.length?Math.max(...ps):0,avg:ps.length?Math.round(ps.reduce((a,b)=>a+b,0)/ps.length):0}}),warn=[];
+ const act=rows.filter(r=>r.c);for(let j=1;j<act.length;j++)if(act[j].avg<act[j-1].avg)warn.push(`${RN[act[j].r]} items cost ${n(act[j].avg)} on average, less than ${RN[act[j-1].r]} (${n(act[j-1].avg)}).`);
+ return `<div class="sec"><h2>Pricing</h2><span>Prices per rarity</span></div>
+ <div class="form"><label style="grid-column:1/3">Category<select data-xp="cat"><option value="all">All categories</option>${opt(ACATS,XP.cat,k=>CATS[k])}</select></label>
+ <label>Round prices to<select data-xp="round">${opt(["10","50","100","500"],String(XP.round),k=>"Nearest "+k)}</select></label><div class="fa" style="align-items:end"><button class="btn ghost" data-a="x_round">Round prices</button></div></div>
+ ${warn.length?`<div class="notice" style="font-weight:400">${warn.map(esc).join("<br>")}</div>`:""}
+ <div class="tbl"><div class="tr" style="grid-template-columns:1.2fr .6fr 1fr 1fr 1fr 110px auto"><b>Rarity</b><span>Items</span><span>Lowest</span><span>Average</span><span>Highest</span><span>Set all to</span><span></span></div>
+ ${rows.map(r=>`<div class="tr" style="grid-template-columns:1.2fr .6fr 1fr 1fr 1fr 110px auto"><b><span class="sw" style="display:inline-block;vertical-align:-2px;margin-right:8px;background:var(--${r.r})"></span>${RN[r.r]}</b><span>${r.c}</span><span>${r.c?n(r.min):"–"}</span><span>${r.c?n(r.avg):"–"}</span><span>${r.c?n(r.max):"–"}</span><input class="sin" style="width:100%" name="pr_${r.r}" type="number" min="0" placeholder="Coins" aria-label="New price for ${RN[r.r]}"><button data-a="x_pset" data-k="${r.r}" ${r.c?"":"disabled"}>Apply</button></div>`).join("")}</div>
+ <p class="lab" style="margin-top:12px">Changes only affect the category selected above. Nothing goes live until you publish, and the Changes tab lets you undo any price change.</p>`}
+function xprice(k){const v=Math.round(+(xq(`[name=pr_${k}]`)||{}).value);if(!(v>=0)||(xq(`[name=pr_${k}]`).value==="")){toast("Enter a price first");return}
+ const L=I.filter(i=>i.rar===k&&(XP.cat==="all"||i.cat===XP.cat));if(!L.length)return;L.forEach(i=>i.price=v);unsaved=true;toast(`${RN[k]} items set to ${n(v)} coins (${L.length})`)}
+function xround(){const s=+XP.round||10;let c=0;I.filter(i=>XP.cat==="all"||i.cat===XP.cat).forEach(i=>{const p=Math.max(0,Math.round(i.price/s)*s);if(p!==i.price){i.price=p;c++}});if(c){unsaved=true;toast(`${c} prices rounded to the nearest ${s}`)}else toast("All prices were already rounded")}
+
+/* ---------- Drops (scheduled releases) ---------- */
+function dropsBody(){
+ const sched=I.filter(i=>i.from).sort((a,b)=>new Date(a.from)-new Date(b.from)),ids=I.map(i=>i.id);if(!XD.item||!byId(XD.item))XD.item=ids[0]||"";
+ return `<div class="sec"><h2>Drops</h2><span>Release items at a set time</span></div>
+ <div class="form" id="f"><label style="grid-column:1/3">Item<select name="ditem" data-xd="item">${opt(ids,XD.item,xname)}</select></label><label style="grid-column:3/-1">Release at<input name="dat" data-xd="at" type="datetime-local" value="${XD.at}"></label>
+ <label class="ck full"><input type="checkbox" name="dnew" data-xd="isnew" ${XD.isnew?"checked":""}>Show the “New” label on the item</label><div class="full fa"><button class="btn" data-a="x_drop">Schedule drop</button></div></div>
+ <div class="tbl">${sched.map(i=>{const f=new Date(i.from).getTime()>Date.now();return `<div class="tr" style="grid-template-columns:14px 1.4fr 1.6fr auto auto"><span class="sw" style="background:var(--${i.rar})"></span><b>${esc(i.name)}</b><span>${f?"Releases in "+left(i.from)+" · "+fmtD(i.from):"Released "+fmtD(i.from)}</span><button data-a="x_dedit" data-k="${i.id}">Change time</button><button class="del" data-a="x_dcancel" data-k="${i.id}">${f?"Cancel drop":"Clear"}</button></div>`}).join("")||"<p class='empty' style='padding:16px'>No drops scheduled.</p>"}</div>
+ <p class="lab" style="margin-top:12px">Until the release time the item is hidden from the store, then it appears by itself. It can still be hidden by hand, and a drop works together with “Available until”.</p>`}
+function xdrop(){const id=fv("ditem"),at=fv("dat"),i=byId(id);if(!i)return;if(!at){toast("Pick a release time first");return}if(new Date(at)<=new Date()){toast("The release time must be in the future");return}
+ i.from=at;if($("f").querySelector("[name=dnew]").checked)i.isnew=true;XD={item:"",at:"",isnew:true};unsaved=true;toast(i.name+" scheduled for "+fmtD(at))}
+
+/* ---------- Audit ---------- */
+function xAudit(){
+ const o=[],now=Date.now(),exp=t=>t&&new Date(t).getTime()<=now,names={};
+ I.forEach(i=>{const k=i.name.trim().toLowerCase();(names[k]=names[k]||[]).push(i)});
+ I.filter(i=>!i.hidden).forEach(i=>{if(!(i.price>0))o.push(["warn",`${i.name} is free (price 0).`,"items",i.id]);if(!String(i.desc||"").trim())o.push(["info",`${i.name} has no description.`,"items",i.id]);if(i.cat==="ranks"&&!i.prefix)o.push(["warn",`${i.name} is a rank without a prefix.`,"items",i.id]);if(soldOut(i))o.push(["info",`${i.name} is sold out.`,"items",i.id]);if(exp(i.until))o.push(["info",`${i.name} has expired and is no longer shown.`,"items",i.id])});
+ Object.values(names).filter(l=>l.length>1).forEach(l=>o.push(["warn",`${l.length} items are called “${l[0].name}”.`,"items",l[0].id]));
+ bundles().forEach(b=>{const bad=b.items.map(byId).filter(i=>i&&(i.hidden||exp(i.until)));if(bad.length)o.push(["warn",`Bundle ${b.name} contains hidden or expired items: ${bad.map(i=>i.name).join(", ")}.`,"bundle"]);if(!b.hidden&&!b.items.some(byId))o.push(["warn",`Bundle ${b.name} has no items.`,"bundle"])});
+ if(CFG.dailyMode==="manual"&&!CFG.daily.filter(byId).length)o.push(["warn","The daily shop is set to manual but has no items.","daily"]);
+ if(CFG.saleEnd&&exp(CFG.saleEnd)&&I.some(i=>i.sale))o.push(["warn",`The sale ended ${fmtD(CFG.saleEnd)}, but ${I.filter(i=>i.sale).length} items still have a discount.`,"sales"]);
+ const ended=evs().filter(e=>evState(e)==="Ended").length;if(ended)o.push(["info",`${ended} ended event${ended>1?"s":""} can be deleted.`,"events"]);
+ if(xMaintOn())o.push(["warn","Maintenance mode is on. Players can’t see the store.","settings"]);
+ CODES.forEach(c=>{if((c.used||0)>=c.max)o.push(["info",`Code ${c.code} is used up.`,"codes"]);if(c.type==="item"&&!byId(c.value))o.push(["warn",`Code ${c.code} gives an item that no longer exists.`,"codes"])});
+ return o}
+const xAuditBadge=()=>{const k=xAudit().filter(x=>x[0]==="warn").length;return k?" ("+k+")":""};
+function auditBody(){const A=xAudit(),w=A.filter(x=>x[0]==="warn").length;
+ return `<div class="sec"><h2>Store audit</h2><span>${A.length?`${w} to fix · ${A.length-w} notes`:"No issues found"}</span></div>
+ <div class="tbl">${A.map(([s,t,tab,id])=>`<div class="tr" style="grid-template-columns:14px 1fr auto"><span class="sw" style="border-radius:50%;background:${s==="warn"?"#ffb340":"var(--muted)"}" title="${s==="warn"?"Needs fixing":"Note"}"></span><b style="font-weight:500">${esc(t)}</b><button data-a="x_open" data-k="${tab}|${id||""}">Open</button></div>`).join("")||"<p class='empty' style='padding:16px'>Everything looks good.</p>"}</div>
+ <p class="lab" style="margin-top:12px">The audit checks prices, descriptions, duplicate names, bundles, the daily shop, sales, events, codes and maintenance mode. Orange dots need attention, grey ones are notes.</p>`}
+
+/* ---------- Changes (review before publishing) ---------- */
+const XF=[["name","Name"],["cat","Category"],["rar","Rarity"],["price","Price"],["sale","Sale %"],["stock","Stock"],["hidden","Hidden"],["isnew","New label"],["until","Available until"],["from","Release"],["desc","Description"],["prefix","Prefix"]],XV=["cape","capeImg","capeFrames","frames","fps","layer","pic","anim","perks"];
+const xn=v=>(v===undefined||v===false||v===""||(Array.isArray(v)&&!v.length))?null:v,xeq=(a,b)=>JSON.stringify(xn(a))===JSON.stringify(xn(b));
+const XCFG={events:"Events",notice:"Announcement",maint:"Maintenance mode",rewards:"Daily rewards",theme:"Theme",accent:"Accent colour",ui:"Layout",saleEnd:"Sale end",bundles:"Bundles",featured:"Featured bundle",daily:"Daily shop items",dailyMode:"Daily shop mode",dailyCount:"Daily shop size",gifting:"Gifting",cats:"Custom categories",seasons:"Seasons",order:"Item order"};
+function xshow(k,v){v=xn(v);if(v==null)return "none";if(k==="until"||k==="from")return fmtD(v);if(typeof v==="boolean")return "yes";if(typeof v==="number")return n(v);if(k==="rar")return RN[v]||v;if(k==="cat")return CATS[v]||v;const s=String(v);return s.length>36?s.slice(0,34)+"…":s}
+function xDiff(){const r={added:[],removed:[],changed:[],cfg:[],bundle:false,order:false,n:0};if(!BASE)return r;
+ const b=JSON.parse(BASE),c=xclone(cfgJSON()),bm=new Map(b.items.map(i=>[i.id,i])),cm=new Map(c.items.map(i=>[i.id,i]));
+ c.items.forEach(i=>{const o=bm.get(i.id);if(!o){r.added.push(i);return}const ch=XF.filter(([k])=>!xeq(o[k],i[k])).map(([k,l])=>`${l}: ${xshow(k,o[k])} → ${xshow(k,i[k])}`);if(XV.some(k=>!xeq(o[k],i[k])))ch.push("Look or animation changed");if(ch.length)r.changed.push({i,ch})});
+ b.items.forEach(i=>{if(!cm.has(i.id))r.removed.push(i)});
+ r.order=JSON.stringify(b.items.filter(i=>cm.has(i.id)).map(i=>i.id))!==JSON.stringify(c.items.filter(i=>bm.has(i.id)).map(i=>i.id));
+ const bd=b.daily||{},cd=c.daily||{};new Set([...Object.keys(bd),...Object.keys(cd)]).forEach(k=>{if(!xeq(bd[k],cd[k]))r.cfg.push(k)});
+ r.bundle=JSON.stringify(b.bundle)!==JSON.stringify(c.bundle);r.n=r.added.length+r.removed.length+r.changed.length+r.cfg.length+(r.bundle?1:0)+(r.order?1:0);return r}
+const xChgBadge=()=>{const k=xDiff().n;return k?" ("+k+")":""};
+let PNOTE="";$("main").addEventListener("input",e=>{if(e.target.id==="pubnote")PNOTE=e.target.value});
+function changesBody(){const d=xDiff();
+ const row=(dot,t,sub,btn)=>`<div class="tr" style="grid-template-columns:14px 1fr 2fr auto"><span class="sw" style="border-radius:50%;background:${dot}"></span><b>${t}</b><span>${sub}</span>${btn}</div>`,rev=k=>`<button data-a="x_crev" data-k="${esc(k)}">Revert</button>`;
+ return `<div class="sec"><h2>Review changes</h2><span>${d.n?d.n+" unpublished change"+(d.n>1?"s":""):"Nothing changed since the last publish"}</span></div>
+ ${d.n?`<div class="bulk"><b>Compared with the version that’s live</b><button class="kb del" data-a="x_discard">${DISC?"Click again to discard everything":"Discard all changes"}</button></div>`:""}
+ ${d.n?`<div class="form" style="margin:12px 0"><label class="full">Publish note (optional, saved in the activity log)<input id="pubnote" maxlength="140" value="${esc(PNOTE)}" placeholder="E.g. Winter sale prices"></label><div class="full fa"><button class="btn" data-a="publish">Publish changes</button></div></div>`:""}
+ <div class="tbl">${d.added.map(i=>row("#4fd18b",esc(i.name),"New item · "+(CATS[i.cat]||i.cat)+" · "+n(i.price||0)+" coins",rev("item|"+i.id))).join("")}
+ ${d.changed.map(({i,ch})=>row("#ffb340",esc(i.name),esc(ch.join(" · ")),rev("item|"+i.id))).join("")}
+ ${d.removed.map(i=>row("#ff6b6b",esc(i.name),"Deleted item",rev("item|"+i.id))).join("")}
+ ${d.cfg.map(k=>row("#ffb340",esc(XCFG[k]||k),"Setting changed",rev("cfg|"+k))).join("")}
+ ${d.bundle?row("#ffb340","Main bundle","Changed",rev("bundle|")):""}${d.order?row("#ffb340","Item order","The order of items changed",""):""}
+ ${d.n?"":"<p class='empty' style='padding:16px'>You’re looking at the live version. Changes you make will show up here until you publish.</p>"}</div>
+ <p class="lab" style="margin-top:12px">Green is new, orange is changed, red is deleted. Revert puts one change back, and Publish changes sends everything else live.</p>`}
+function xrev(k){const [t,id]=k.split("|"),b=JSON.parse(BASE);
+ if(t==="item"){const bi=b.items.find(i=>i.id===id),ci=byId(id);
+  if(bi){const cp=xclone(bi);texFor(cp);if(ci)I[I.indexOf(ci)]=cp;else I.push(cp)}else if(ci)removeItem(id)}
+ else if(t==="cfg"){if(id in (b.daily||{}))CFG[id]=xclone(b.daily[id]);else delete CFG[id];applyTheme();registerCats();applyUI()}
+ else if(t==="bundle")Object.assign(BUNDLE,xclone(b.bundle));
+ unsaved=xDiff().n>0;toast("Change reverted")}
+function xdiscard(){if(!DISC){DISC=1;return}DISC=0;const b=JSON.parse(BASE);applyConfig(xclone(b));Object.keys(CFG).forEach(k=>{if(!(k in (b.daily||{})))delete CFG[k]});applyTheme();registerCats();applyUI();unsaved=false;toast("All changes discarded")}
+
+/* ---------- Export (CSV) ---------- */
+const xcell=v=>{if(v==null)return "";if(typeof v==="string"&&/^[=+\-@\t\r]/.test(v))v="'"+v;v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const XEXP={purchases:["Purchases",()=>[["date","player","item","category","price","refunded"],...PUR.map(p=>[p.at,p.player,p.name||xname(p.itemId),p.cat,p.price,p.refunded?"yes":"no"])]],
+ players:["Players",()=>[["username","balance","items_owned","items"],...PL.map(p=>[p.username,p.balance,p.owned.length,p.owned.map(xname).join("; ")])]],
+ items:["Items",()=>[["id","name","category","rarity","price","sale_percent","stock","hidden","release","until"],...I.map(i=>[i.id,i.name,CATS[i.cat]||i.cat,RN[i.rar],i.price,i.sale||"",i.stock||"",i.hidden?"yes":"",i.from||"",i.until||""])]],
+ codes:["Codes",()=>[["code","reward_type","reward","max_uses","used"],...CODES.map(c=>[c.code,c.type,c.type==="coins"?c.value:xname(c.value),c.max,c.used||0])]]};
+const xcsv=k=>XEXP[k][1]().map(r=>r.map(xcell).join(",")).join("\n");
+function exportBody(){return `<div class="sec"><h2>Export data</h2><span>CSV for Excel or Google Sheets</span></div>
+ <div class="checks" style="margin:0 0 14px">${Object.entries(XEXP).map(([k,v])=>`<button class="kb ${EXPK===k?"on":""}" data-a="x_exp" data-k="${k}">${v[0]}</button>`).join("")}</div>
+ <div class="form"><label class="full">${XEXP[EXPK][0]} as CSV (${XEXP[EXPK][1]().length-1} rows)<textarea id="xout" readonly style="min-height:220px;font-family:monospace;font-size:.8rem">${esc(xcsv(EXPK))}</textarea></label><div class="full fa"><button class="btn ghost" data-a="x_copy">Copy</button><button class="btn" data-a="x_dl">Download .csv</button></div></div>
+ <p class="lab">Purchases and players are the lists the launcher returned to this panel. If the download doesn’t start in the launcher, use Copy and paste it into a sheet.</p>`}
+function xdl(){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+xcsv(EXPK)],{type:"text/csv"}));a.download="alphaclient-"+EXPK+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast(XEXP[EXPK][0]+" exported")}catch(e){toast("Download isn’t available here. Use Copy instead")}}
+
+/* ---------- Routing ---------- */
+function xBody(body){if(!xAllowed(aTab))return `<div class="panel"><p class="empty">You don’t have access to this section.</p></div>`;const m={insights:insightsBody,economy:economyBody,pricing:pricingBody,drops:dropsBody,audit:auditBody,changes:changesBody,export:exportBody,bank:bankBody,calendar:calendarBody,customers:customersBody,catalog:catalogBody,seasons:seasonsBody,maintenance:maintenanceBody,staff:staffBody,integrations:integrationsBody,system:systemBody,prefs:prefsBody,mod:zmBody}[aTab];return m?m():body}
+$("main").addEventListener("click",e=>{const b=e.target.closest("[data-a^='x_']");if(!b||tab!=="admin")return;e.stopImmediatePropagation();const a=b.dataset.a,k=b.dataset.k;
+ if(a!=="x_give")ECONC=0;if(a!=="x_discard")DISC=0;
+ if(a==="x_per")INP=+k;
+ else if(a==="x_sale"){const i=byId(k);if(i){i.sale=20;unsaved=true;toast(i.name+" put on a 20% sale")}}
+ else if(a==="x_give"){const f=$("f");XE.amt=Math.round(+f.querySelector("[name=gamt]").value)||0;XE.tgt=f.querySelector("[name=gtgt]").value;XE.below=Math.round(+f.querySelector("[name=gbelow]").value)||XE.below;
+  if(XE.amt<1){toast("Enter an amount of coins");return}if(!ECONC){ECONC=1;admin();return}ECONC=0;return xgive()}
+ else if(a==="x_pset")xprice(k);else if(a==="x_round")xround();
+ else if(a==="x_drop")return xdrop()||admin();
+ else if(a==="x_dedit"){const i=byId(k);if(i)XD={item:k,at:i.from||"",isnew:!!i.isnew}}
+ else if(a==="x_dcancel"){const i=byId(k);if(i){delete i.from;unsaved=true;toast("Drop for "+i.name+" removed")}}
+ else if(a==="x_open"){const [t,id]=k.split("|");aTab=t;editId=null;delId=null;if(t==="items"&&id){const i=byId(id);IQ=i?i.name:"";ICAT="all"}}
+ else if(a==="x_crev")xrev(k);else if(a==="x_discard")xdiscard();
+ else if(a==="x_exp")EXPK=k;
+ else if(a==="x_copy"){const t=$("xout");t.focus();t.select();try{navigator.clipboard.writeText(t.value).catch(()=>{})}catch(err){}toast("CSV selected and copied");return}
+ else if(a==="x_dl"){xdl();return}
+ admin()},true);
+$("main").addEventListener("input",e=>{if(tab!=="admin")return;const t=e.target;
+ if(t.dataset.xe){const f=$("f");XE.amt=Math.round(+f.querySelector("[name=gamt]").value)||0;XE.tgt=f.querySelector("[name=gtgt]").value;XE.below=Math.round(+f.querySelector("[name=gbelow]").value)||0;ECONC=0;
+  if(t.dataset.xe==="tgt"){admin();return}const bt=f.querySelector("[data-a=x_give]");if(bt)bt.textContent=`Give coins (${econTargets().length} players)`}
+ else if(t.dataset.xp){XP[t.dataset.xp]=t.value;admin()}
+ else if(t.dataset.xd){XD[t.dataset.xd]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.xd==="item"){const i=byId(t.value);XD.at=(i&&i.from)||XD.at}}});
+
+/* ===== The Bank: collects the coins players spend and pays them out in giveaways =====
+   Launcher: admin_bank_state -> {balance,collected,distributed,ledger:[{at,by,reason,amount,total,recipients:[names]}]}
+             admin_bank_payout({playerIds,amount,reason}) -> {ok,message,state}  (server checks the balance and credits the players)
+   In the demo the Bank is worked out from the purchase list and the ledger lives in this session only. */
+S.founder=!T;
+let BK={ledger:[]},BKL=0,BKF={mode:"draw",amt:100,cnt:3,pool:"all",days:30,who:"",why:""},BKW=null,BKC=0;
+function bankInfo(){if(T&&BK.balance!=null)return BK;
+ const col=PUR.filter(p=>!p.refunded).reduce((s,p)=>s+p.price,0),dist=BK.ledger.reduce((s,l)=>s+l.total,0);return{collected:col,distributed:dist,balance:col-dist,ledger:BK.ledger}}
+function bankPool(){if(BKF.pool!=="buyers")return PL;const from=Date.now()-Math.max(1,BKF.days)*864e5,names=new Set(PUR.filter(p=>!p.refunded&&new Date(p.at).getTime()>=from).map(p=>p.player));return PL.filter(p=>names.has(p.username))}
+function bankRecipients(){if(BKF.mode==="one"){const p=PL.find(x=>x.id===BKF.who)||PL[0];return p?[p]:[]}if(BKF.mode==="split")return bankPool();return BKW||[]}
+function bankPer(){const R=bankRecipients();if(BKF.mode==="split")return R.length?Math.floor(BKF.amt/R.length):0;return Math.max(0,Math.round(+BKF.amt||0))}
+function bankDraw(){const P=[...bankPool()],k=Math.min(P.length,Math.max(1,Math.round(+BKF.cnt||1)));
+ for(let j=P.length-1;j>0;j--){const r=crypto.getRandomValues(new Uint32Array(1))[0]%(j+1);[P[j],P[r]]=[P[r],P[j]]}BKW=P.slice(0,k)}
+function bankPrev(){const B=bankInfo(),R=bankRecipients(),per=bankPer(),tot=per*R.length,over=tot>B.balance,m=BKF.mode;
+ return{over,tot,ok:(m!=="draw"||R.length>0)&&tot>0&&!over,text:m==="draw"&&!BKW?`${bankPool().length} players can take part. Draw the winners first.`:`${n(tot)} coins to ${R.length} player${R.length===1?"":"s"}${m==="split"&&R.length?` (${n(per)} each)`:""}. ${over?"That’s more than the Bank holds.":`The Bank keeps ${n(B.balance-tot)}.`}`}}
+function bankBody(){
+ if(!S.founder)return `<div class="sec"><h2>The Bank</h2></div><div class="panel"><p class="empty">Only the founder can open the Bank.</p></div>`;
+ const B=bankInfo(),P=bankPrev(),pool=bankPool(),wk=PUR.filter(p=>!p.refunded&&Date.now()-new Date(p.at)<7*864e5).reduce((s,p)=>s+p.price,0);
+ const who={};PUR.filter(p=>!p.refunded).forEach(p=>who[p.player]=(who[p.player]||0)+p.price);const top=Object.entries(who).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const m=BKF.mode,lab={draw:"Coins per winner",split:"Total coins to split",one:"Coins to pay"}[m]
+ return `<div class="sec"><h2>The Bank</h2><span>Everything players spend in the store ends up here</span></div>
+ <div class="kpis">${[["Bank balance",n(B.balance)],["Collected, all time",n(B.collected)],["Paid out",n(B.distributed)],["Collected (7 days)",n(wk)]].map(([l,v],j)=>`<div class="kpi" ${j===0?'style="border-color:var(--acc)"':""}><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="sec"><h2>Pay out coins</h2><span>Giveaways, rewards, compensation</span></div>
+ <div class="form" id="f"><label style="grid-column:1/3">What do you want to do<select data-bk="mode"><option value="draw" ${m==="draw"?"selected":""}>Random giveaway: draw winners</option><option value="split" ${m==="split"?"selected":""}>Split a pot between players</option><option value="one" ${m==="one"?"selected":""}>Pay one player</option></select></label>
+ <label style="grid-column:3/-1">${lab}<input data-bk="amt" type="number" min="1" value="${BKF.amt}"></label>
+ ${m==="draw"?`<label style="grid-column:1/2">Number of winners<input data-bk="cnt" type="number" min="1" max="${Math.max(1,pool.length)}" value="${BKF.cnt}"></label>`:""}
+ ${m!=="one"?`<label style="grid-column:${m==="draw"?"2/4":"1/3"}">Who can take part<select data-bk="pool"><option value="all" ${BKF.pool==="all"?"selected":""}>Every player</option><option value="buyers" ${BKF.pool==="buyers"?"selected":""}>Players who bought something recently</option></select></label>
+ <label style="grid-column:${m==="draw"?"4/-1":"3/-1"}">Recently = last (days)<input data-bk="days" type="number" min="1" value="${BKF.days}" ${BKF.pool==="buyers"?"":"disabled"}></label>`
+ :`<label style="grid-column:1/-1">Player<select data-bk="who">${PL.map(p=>`<option value="${p.id}" ${(BKF.who||PL[0]&&PL[0].id)===p.id?"selected":""}>${esc(p.username)}</option>`).join("")}</select></label>`}
+ <label class="full">Reason (shows in the ledger and activity log)<input data-bk="why" value="${esc(BKF.why)}" placeholder="E.g. Winter giveaway"></label>
+ ${m==="draw"&&BKW?`<div class="full"><span class="lab">Winners</span><div class="checks">${BKW.map(p=>`<span class="kb">${esc(p.username)}</span>`).join("")}</div></div>`:""}
+ <div class="full"><span class="lab" id="bkprev" style="color:${P.over?"#ff8a8a":"var(--muted)"}">${P.text}</span></div>
+ <div class="full fa">${m==="draw"?`<button class="btn ghost" data-a="xb_draw" ${pool.length?"":"disabled"}>${BKW?"Draw again":"Draw winners"}</button>`:""}<button class="btn" data-a="xb_pay" ${P.ok?"":"disabled"}>${BKC?`Confirm: pay out ${n(P.tot)} coins`:"Pay out"}</button></div></div>
+ <div class="two" style="margin-bottom:14px"><div class="panel"><span class="lab">Latest coins collected</span>${PUR.filter(p=>!p.refunded).slice(0,5).map(p=>`<div class="lr"><span style="color:var(--text)">${esc(p.player)} · ${esc(p.name||xname(p.itemId))}</span><span>+${n(p.price)}</span></div>`).join("")||"<p class='empty'>Nothing collected yet.</p>"}</div>
+ <div class="panel"><span class="lab">Biggest contributors</span>${top.map(([u,v],j)=>`<div class="lr"><span>${j+1}. ${esc(u)}</span><span>${n(v)}</span></div>`).join("")||"<p class='empty'>No purchases yet.</p>"}</div></div>
+ ${bkLedger()}
+ <p class="lab" style="margin-top:12px">The Bank balance is everything players spent (refunds are taken out) minus everything you paid out. Payouts need a second click.</p>`}
+async function bankPay(){const R=bankRecipients(),per=bankPer(),tot=per*R.length,B=bankInfo();if(!R.length||per<1||tot>B.balance)return;
+ const why=(BKF.why||"").trim()||{draw:"Giveaway",split:"Shared pot",one:"Payout"}[BKF.mode];
+ try{let st=null;if(T){const r=await call("admin_bank_payout",{playerIds:R.map(p=>p.id),amount:per,reason:why});if(!r||r.ok===false){toast(r&&r.message||"Payout failed. Please try again");return}st=r.state||null}
+  R.forEach(p=>{p.balance+=per;if(p.username===S.user&&!T)S.bal+=per});
+  if(st)BK=st;else BK.ledger.unshift({id:"l"+Date.now().toString(36),at:new Date().toISOString(),by:S.user,reason:why,amount:per,total:tot,recipients:R.map(p=>p.username),mode:BKF.mode,pool:BKF.mode==="one"?"one":BKF.pool,days:BKF.days,count:R.length,per});
+  BKW=null;BKC=0;toast(`Bank paid out ${n(tot)} coins: ${why}`)}catch(e){toast("Payout failed. Please try again")}admin();xBankPill()}
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>

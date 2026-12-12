@@ -16,7 +16,7 @@ use serde::{
     Serialize,
 };
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use sha2::{
     Digest,
@@ -5438,6 +5438,212 @@ fn install_alphaclient_internal()
 
 
 // ============================================================
+// ALPHA STORE AUTHENTICATION AND SUPABASE RPC
+// ============================================================
+const ALPHA_STORE_SUPABASE_URL: &str = "https://lescvpixttmmbnaluidd.supabase.co";
+const ALPHA_STORE_SUPABASE_PUBLISHABLE_KEY: &str = "sb_publishable_DEeIl6IL4mPXiEx6SaJ3EQ_OvNhEPP8";
+static ALPHA_STORE_AUTH_TOKEN: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+
+fn alpha_store_auth_token_state() -> &'static Mutex<Option<String>> {
+    ALPHA_STORE_AUTH_TOKEN.get_or_init(|| Mutex::new(None))
+}
+fn alpha_store_discord_webhook_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("com.alphaclient.launcher", "alpha-store-discord-webhook")
+        .map_err(|e| format!("Could not access the Discord webhook credential store: {}", e))
+}
+fn validate_alpha_store_discord_webhook(value: &str) -> Result<(), String> {
+    let parsed = Url::parse(value).map_err(|_| "Enter a valid Discord webhook URL.".to_string())?;
+    let host = parsed.host_str().unwrap_or_default();
+    let segments: Vec<&str> = parsed.path_segments().map(|parts| parts.collect()).unwrap_or_default();
+    if parsed.scheme() != "https" || !matches!(host, "discord.com" | "discordapp.com")
+        || segments.len() != 4 || segments[0] != "api" || segments[1] != "webhooks"
+        || segments[2].is_empty() || segments[3].is_empty() {
+        return Err("Only valid HTTPS Discord webhook URLs are supported.".to_string());
+    }
+    Ok(())
+}
+fn alpha_store_rpc(command: &str, args: Value) -> Result<Value, String> {
+    let token = alpha_store_auth_token_state().lock()
+        .map_err(|_| "Could not access the Alpha Account Store session.".to_string())?
+        .clone().ok_or_else(|| "Sign in with your Alpha Account to use the Store.".to_string())?;
+    let response = Client::builder().timeout(Duration::from_secs(30))
+        .user_agent(format!("AlphaLauncher/{}", ALPHACLIENT_VERSION)).build()
+        .map_err(|e| format!("Could not create the Store connection: {}", e))?
+        .post(format!("{}/rest/v1/rpc/alpha_store_command", ALPHA_STORE_SUPABASE_URL))
+        .header("apikey", ALPHA_STORE_SUPABASE_PUBLISHABLE_KEY).bearer_auth(token)
+        .json(&json!({"p_command":command,"p_args":args})).send()
+        .map_err(|e| format!("Could not reach the Alpha Store service: {}", e))?;
+    let status = response.status();
+    let body = response.text().map_err(|e| format!("Could not read the Alpha Store response: {}", e))?;
+    if !status.is_success() {
+        let parsed = serde_json::from_str::<Value>(&body).ok();
+        let message = parsed.as_ref().and_then(|v|v.get("message").and_then(Value::as_str))
+            .or_else(||parsed.as_ref().and_then(|v|v.get("hint").and_then(Value::as_str))).unwrap_or(body.as_str());
+        return Err(format!("Alpha Store request failed ({}): {}",status,message));
+    }
+    serde_json::from_str::<Value>(&body).map_err(|e|format!("Alpha Store returned an invalid response: {}",e))
+}
+fn emit_alpha_store_wallet_update(app: &tauri::AppHandle) { let _ = app.emit("alpha-coins-wallet-updated", ()); }
+#[tauri::command]
+fn set_store_auth_token(access_token: Option<String>) -> Result<(), String> {
+    let token=access_token.map(|v|v.trim().to_string()).filter(|v|!v.is_empty());
+    if token.as_ref().is_some_and(|v|v.len()>16384){return Err("The Alpha Account session token is invalid.".to_string());}
+    *alpha_store_auth_token_state().lock().map_err(|_|"Could not update the Alpha Account Store session.".to_string())?=token;
+    Ok(())
+}
+
+// ============================================================
+// ALPHA STORE PLAYER COMMANDS
+// ============================================================
+#[tauri::command] fn get_store_state()->Result<Value,String>{alpha_store_rpc("get_store_state",json!({}))}
+#[tauri::command]
+fn purchase(app:tauri::AppHandle,id:String)->Result<bool,String>{
+    let result=alpha_store_rpc("purchase",json!({"id":id}))?;
+    let ok=result.as_bool().ok_or_else(||"The Store returned an invalid purchase result.".to_string())?;
+    if ok{emit_alpha_store_wallet_update(&app);} Ok(ok)
+}
+#[tauri::command]
+fn gift_item(app:tauri::AppHandle,item_id:String,to:String,message:Option<String>)->Result<Value,String>{
+    let r=alpha_store_rpc("gift_item",json!({"itemId":item_id,"to":to,"message":message}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn redeem_code(app:tauri::AppHandle,code:String)->Result<Value,String>{
+    let r=alpha_store_rpc("redeem_code",json!({"code":code}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn claim_daily_reward(app:tauri::AppHandle)->Result<Value,String>{
+    let r=alpha_store_rpc("claim_daily_reward",json!({}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn claim_start_coins(app:tauri::AppHandle)->Result<Value,String>{
+    let r=alpha_store_rpc("claim_start_coins",json!({}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn open_mystery_box(app:tauri::AppHandle)->Result<Value,String>{
+    let r=alpha_store_rpc("open_mystery_box",json!({}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn open_box(app:tauri::AppHandle,id:String)->Result<Value,String>{
+    let r=alpha_store_rpc("open_box",json!({"id":id}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);} Ok(r)
+}
+#[tauri::command]
+fn submit_support_ticket(player:String,category:String,item:String,item_id:Option<String>,text:String,at:Option<String>)->Result<Value,String>{
+    alpha_store_rpc("submit_support_ticket",json!({"player":player,"category":category,"item":item,"itemId":item_id,"text":text,"at":at}))
+}
+#[tauri::command] fn get_notifications()->Result<Value,String>{alpha_store_rpc("get_notifications",json!({}))}
+#[tauri::command]
+fn mark_notifications_read(ids:Vec<String>)->Result<Value,String>{alpha_store_rpc("mark_notifications_read",json!({"ids":ids}))}
+#[tauri::command]
+fn send_notification(to:String,r#type:String,title:String,text:String)->Result<Value,String>{
+    alpha_store_rpc("send_notification",json!({"to":to,"type":r#type,"title":title,"text":text}))
+}
+#[tauri::command]
+fn save_store_config(config:Value)->Result<Value,String>{alpha_store_rpc("save_store_config",json!({"config":config}))}
+
+// ============================================================
+// ALPHA STORE ADMIN COMMANDS
+// ============================================================
+#[tauri::command] fn admin_list_versions()->Result<Value,String>{alpha_store_rpc("admin_list_versions",json!({}))}
+#[tauri::command] fn admin_list_players()->Result<Value,String>{alpha_store_rpc("admin_list_players",json!({}))}
+#[tauri::command] fn admin_list_purchases()->Result<Value,String>{alpha_store_rpc("admin_list_purchases",json!({}))}
+#[tauri::command]
+fn admin_give_coins(app:tauri::AppHandle,player_id:String,amount:i64)->Result<Value,String>{
+    let r=alpha_store_rpc("admin_give_coins",json!({"playerId":player_id,"amount":amount}))?;emit_alpha_store_wallet_update(&app);Ok(r)
+}
+#[tauri::command]
+fn admin_give_item(player_id:String,item_id:String)->Result<Value,String>{alpha_store_rpc("admin_give_item",json!({"playerId":player_id,"itemId":item_id}))}
+#[tauri::command]
+fn admin_remove_item(player_id:String,item_id:String)->Result<Value,String>{alpha_store_rpc("admin_remove_item",json!({"playerId":player_id,"itemId":item_id}))}
+#[tauri::command]
+fn admin_refund(app:tauri::AppHandle,purchase:Value)->Result<Value,String>{
+    let r=alpha_store_rpc("admin_refund",json!({"purchase":purchase}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);}Ok(r)
+}
+#[tauri::command] fn admin_list_codes()->Result<Value,String>{alpha_store_rpc("admin_list_codes",json!({}))}
+#[tauri::command]
+fn admin_save_code(code:Value)->Result<Value,String>{alpha_store_rpc("admin_save_code",json!({"code":code}))}
+#[tauri::command]
+fn admin_save_codes(codes:Value)->Result<Value,String>{alpha_store_rpc("admin_save_codes",json!({"codes":codes}))}
+#[tauri::command]
+fn admin_delete_code(code:String)->Result<Value,String>{alpha_store_rpc("admin_delete_code",json!({"code":code}))}
+#[tauri::command] fn admin_bank_state()->Result<Value,String>{alpha_store_rpc("admin_bank_state",json!({}))}
+#[tauri::command]
+fn admin_bank_payout(app:tauri::AppHandle,player_ids:Vec<String>,amount:i64,reason:String)->Result<Value,String>{
+    let r=alpha_store_rpc("admin_bank_payout",json!({"playerIds":player_ids,"amount":amount,"reason":reason}))?;
+    if r.get("ok").and_then(Value::as_bool)==Some(true){emit_alpha_store_wallet_update(&app);}Ok(r)
+}
+#[tauri::command] fn admin_list_staff()->Result<Value,String>{alpha_store_rpc("admin_list_staff",json!({}))}
+#[tauri::command]
+fn admin_save_staff(member:Value)->Result<Value,String>{alpha_store_rpc("admin_save_staff",json!({"member":member}))}
+#[tauri::command]
+fn admin_remove_staff(id:String)->Result<Value,String>{alpha_store_rpc("admin_remove_staff",json!({"id":id}))}
+#[tauri::command]
+fn admin_log(entry:Value)->Result<Value,String>{alpha_store_rpc("admin_log",json!({"entry":entry}))}
+#[tauri::command] fn admin_list_logs()->Result<Value,String>{alpha_store_rpc("admin_list_logs",json!({}))}
+#[tauri::command] fn admin_get_mod_state()->Result<Value,String>{alpha_store_rpc("admin_get_mod_state",json!({}))}
+#[tauri::command]
+fn admin_save_mod_state(state:Value)->Result<Value,String>{alpha_store_rpc("admin_save_mod_state",json!({"state":state}))}
+#[tauri::command]
+fn admin_freeze_player(player:String,reason:String,until:Option<String>)->Result<Value,String>{
+    alpha_store_rpc("admin_freeze_player",json!({"player":player,"reason":reason,"until":until}))
+}
+#[tauri::command]
+fn admin_unfreeze_player(player:String)->Result<Value,String>{alpha_store_rpc("admin_unfreeze_player",json!({"player":player}))}
+#[tauri::command] fn admin_get_team_data()->Result<Value,String>{alpha_store_rpc("admin_get_team_data",json!({}))}
+#[tauri::command]
+fn admin_save_team_data(data:Value)->Result<Value,String>{alpha_store_rpc("admin_save_team_data",json!({"data":data}))}
+#[tauri::command] fn admin_list_support_tickets()->Result<Value,String>{alpha_store_rpc("admin_list_support_tickets",json!({}))}
+#[tauri::command]
+fn admin_update_support_ticket(id:String,status:String,r#case:Option<String>,done_at:Option<String>,by:Option<String>)->Result<Value,String>{
+    alpha_store_rpc("admin_update_support_ticket",json!({"id":id,"status":status,"case":r#case,"doneAt":done_at,"by":by}))
+}
+#[tauri::command]
+fn admin_send_reply(player:String,ticket:Option<String>,template:Option<String>,text:String)->Result<Value,String>{
+    alpha_store_rpc("admin_send_reply",json!({"player":player,"ticket":ticket,"template":template,"text":text}))
+}
+#[tauri::command]
+fn admin_get_integrations()->Result<Value,String>{
+    let mut r=alpha_store_rpc("admin_get_integrations",json!({}))?;
+    let entry=alpha_store_discord_webhook_entry()?;
+    let tail=match entry.get_password(){
+        Ok(v)=>v.chars().rev().take(6).collect::<String>().chars().rev().collect::<String>(),
+        Err(keyring::Error::NoEntry)=>String::new(),
+        Err(e)=>return Err(format!("Could not read the saved Discord webhook: {}",e))
+    };
+    if let Some(o)=r.as_object_mut(){o.insert("tail".to_string(),json!(tail));}Ok(r)
+}
+#[tauri::command]
+fn admin_save_integrations(url:Option<String>,big:i64,on:Value,clear:bool)->Result<Value,String>{
+    if let Some(v)=url.as_ref().filter(|v|!v.trim().is_empty()){validate_alpha_store_discord_webhook(v.trim())?;}
+    let r=alpha_store_rpc("admin_save_integrations",json!({"big":big,"on":on}))?;
+    let entry=alpha_store_discord_webhook_entry()?;
+    if clear {
+        match entry.delete_credential(){Ok(())|Err(keyring::Error::NoEntry)=>{},Err(e)=>return Err(format!("Could not remove the saved Discord webhook: {}",e))}
+    } else if let Some(v)=url.filter(|v|!v.trim().is_empty()){entry.set_password(v.trim()).map_err(|e|format!("Could not securely save the Discord webhook: {}",e))?;}
+    Ok(r)
+}
+#[tauri::command]
+fn admin_test_webhook()->Result<Value,String>{
+    let permission=alpha_store_rpc("admin_test_webhook",json!({}))?;
+    if permission.get("ok").and_then(Value::as_bool)!=Some(true){return Ok(json!({"ok":false}));}
+    let entry=alpha_store_discord_webhook_entry()?;
+    let webhook=match entry.get_password(){Ok(v)=>v,Err(keyring::Error::NoEntry)=>return Ok(json!({"ok":false})),Err(e)=>return Err(format!("Could not read the saved Discord webhook: {}",e))};
+    validate_alpha_store_discord_webhook(&webhook)?;
+    let response=Client::builder().timeout(Duration::from_secs(15)).build()
+        .map_err(|e|format!("Could not create the Discord connection: {}",e))?
+        .post(&webhook).json(&json!({"content":"AlphaClient Store integration test. Your Discord webhook is connected."}))
+        .send().map_err(|e|format!("Could not send the Discord test message: {}",e))?;
+    if !response.status().is_success(){return Err(format!("Discord rejected the test message (HTTP {}).",response.status()));}
+    Ok(json!({"ok":true}))
+}
+
+// ============================================================
 // TAURI COMMANDS
 // ============================================================
 
@@ -6635,7 +6841,51 @@ pub fn run()
                 logout_microsoft,
                 get_microsoft_account,
                 restore_microsoft_session,
-                get_minecraft_process_status
+                get_minecraft_process_status,
+                set_store_auth_token,
+                get_store_state,
+                purchase,
+                gift_item,
+                redeem_code,
+                claim_daily_reward,
+                claim_start_coins,
+                open_mystery_box,
+                open_box,
+                submit_support_ticket,
+                get_notifications,
+                mark_notifications_read,
+                send_notification,
+                save_store_config,
+                admin_list_versions,
+                admin_list_players,
+                admin_list_purchases,
+                admin_give_coins,
+                admin_give_item,
+                admin_remove_item,
+                admin_refund,
+                admin_list_codes,
+                admin_save_code,
+                admin_save_codes,
+                admin_delete_code,
+                admin_bank_state,
+                admin_bank_payout,
+                admin_list_staff,
+                admin_save_staff,
+                admin_remove_staff,
+                admin_log,
+                admin_list_logs,
+                admin_get_mod_state,
+                admin_save_mod_state,
+                admin_freeze_player,
+                admin_unfreeze_player,
+                admin_get_team_data,
+                admin_save_team_data,
+                admin_list_support_tickets,
+                admin_update_support_ticket,
+                admin_send_reply,
+                admin_get_integrations,
+                admin_save_integrations,
+                admin_test_webhook
             ]
         )
         .run(
