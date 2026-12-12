@@ -176,7 +176,7 @@ main{flex:1;overflow-y:auto;padding:28px 32px 48px}
   <button class="hbtn sup" id="supBtn">💬 Support</button>
   <button class="admin" id="adminBtn">⚙ Admin</button>
   <div class="coins" id="bankPill" role="button" tabindex="0" title="The Bank: open it to pay out coins" style="display:none;cursor:pointer"><span aria-hidden="true">🏦</span><span id="bankBal"></span></div>
-  <div class="coins"><i class="c"></i><span id="bal"></span></div>
+  <div class="coins" id="alphaCoinsWalletTrigger" role="button" tabindex="0" aria-label="Open Alpha Account Wallet" title="Open Alpha Account Wallet" style="cursor:pointer"><i class="c" aria-hidden="true"></i><span id="bal"></span></div>
 </header>
 <main id="main"></main>
 <button class="supfab" id="supFab" aria-label="Contact support"><span aria-hidden="true">💬</span> Need help?</button>
@@ -1001,6 +1001,23 @@ async function bankPay(){const R=bankRecipients(),per=bankPer(),tot=per*R.length
 </script>
 </body>
 </html>
+</script>
+<script>
+(function () {
+  const trigger = document.getElementById("alphaCoinsWalletTrigger");
+  if (!trigger || window.parent === window) return;
+  const openWallet = () => window.parent.postMessage(
+    { type: "alphaclient:open-alpha-coins-wallet" },
+    window.location.origin
+  );
+  trigger.addEventListener("click", openWallet);
+  trigger.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openWallet();
+    }
+  });
+})();
 </script>
 </body>
 </html>
