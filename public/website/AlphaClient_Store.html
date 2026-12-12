@@ -634,14 +634,15 @@ function delCat(k){if(I.some(i=>i.cat===k)){toast("Delete or move the items in t
 /* ===== Cape-upload: losse PNG, sprite sheet of meerdere frames (HD, bijv. 1024x512) ===== */
 const readURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
 const imgOf=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
+const uploadCapeFile=async(file,dataUrl)=>{if(!T)throw new Error("Cape uploads require the Alpha Launcher.");return await call("upload_store_cape_frame",{dataUrl})};
 let pendingFrameList=null;
 $("main").addEventListener("change",async e=>{const f=e.target;if(f.name!=="capeimg"||!f.files.length)return;pendingCape=null;pendingFrameList=null;pendingFrames=1;
- try{const files=[...f.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),urls=await Promise.all(files.map(readURL)),ims=await Promise.all(urls.map(imgOf));
+ try{const files=[...f.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),dataUrls=await Promise.all(files.map(readURL)),ims=await Promise.all(dataUrls.map(imgOf));
   if(files.length>1){const W=ims[0].naturalWidth,H=ims[0].naturalHeight;if(W!==H*2||ims.some(m=>m.naturalWidth!==W||m.naturalHeight!==H)){toast("All frames must be the same size and twice as wide as tall, e.g. 1024×512.");f.value="";return}
-   pendingFrameList=urls;toast(files.length+" frames loaded ("+W+"×"+H+"). Click Save item.");return}
+   toast("Uploading "+files.length+" cape frames to Cosmetics Storage…");pendingFrameList=await Promise.all(files.map((file,j)=>uploadCapeFile(file,dataUrls[j])));toast(files.length+" cape frames uploaded to Cosmetics Storage. Click Save item.");return}
   const w=ims[0].naturalWidth,h=ims[0].naturalHeight,nf=h%(w/2)===0?h/(w/2):0;
-  if(nf>=1||(w===22&&h===17)){pendingCape=urls[0];pendingFrames=Math.max(1,nf);toast((nf>1?"Animated cape loaded with "+nf+" frames":"Cape loaded ("+w+"×"+h+")")+". Click Save item.");return}
-  toast("Use a cape PNG that’s twice as wide as tall, or select all frames at once.");f.value=""}catch(err){toast("This file couldn’t be read.")}});
+  if(nf>=1||(w===22&&h===17)){toast("Uploading cape image to Cosmetics Storage…");pendingCape=await uploadCapeFile(files[0],dataUrls[0]);pendingFrames=Math.max(1,nf);toast((nf>1?"Animated cape loaded with "+nf+" frames":"Cape loaded ("+w+"×"+h+")")+". Image stored externally. Click Save item.");return}
+  toast("Use a cape PNG that’s twice as wide as tall, or select all frames at once.");f.value=""}catch(err){pendingCape=null;pendingFrameList=null;toast("Cape upload failed: "+String(err&&err.message||err).slice(0,160))}});
 /* ===== Indeling: logo, lettertype, kaarten, bundel-achtergrond, secties en menu ===== */
 function UI(){return CFG.ui=Object.assign({logoA:"Alpha",logoB:"Client",font:"Outfit",cardw:180,rad:14,hero:"legendary",heroC:["#ffb12e","#b8360c"],order:["bundle","daily","rewards","ranks"],hide:[],titles:{daily:"Daily shop",rewards:"Daily reward",ranks:"Ranks"},hideTabs:[],start:"shop"},CFG.ui||{})}
 const FONTS={Outfit:":wght@400;500;600;800",Inter:":wght@400;500;600;800",Poppins:":wght@400;500;600;800",Rubik:":wght@400;500;600;800","Space Grotesk":":wght@400;500;600;700","Chakra Petch":":wght@400;500;600;700","Press Start 2P":"",Systeem:null};
