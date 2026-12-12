@@ -5544,6 +5544,29 @@ fn send_notification(to:String,r#type:String,title:String,text:String)->Result<V
     alpha_store_rpc("send_notification",json!({"to":to,"type":r#type,"title":title,"text":text}))
 }
 #[tauri::command]
+fn upload_store_cape_frame(data_url:String)->Result<String,String>{
+    let encoded=data_url.strip_prefix("data:image/png;base64,")
+        .ok_or_else(||"Cape upload requires a PNG image.".to_string())?;
+    let bytes=base64::Engine::decode(&base64::engine::general_purpose::STANDARD,encoded)
+        .map_err(|_|"Cape image data is invalid.".to_string())?;
+    if bytes.is_empty()||bytes.len()>8*1024*1024{return Err("Cape PNG must be between 1 byte and 8 MB.".to_string());}
+    let token=alpha_store_auth_token_state().lock()
+        .map_err(|_|"Could not access the Alpha Account Store session.".to_string())?
+        .clone().ok_or_else(||"Sign in with your Alpha Account to upload cape images.".to_string())?;
+    let object_path=format!("store/capes/{:032x}.png",rand::random::<u128>());
+    let endpoint=format!("{}/storage/v1/object/cosmetics/{}",ALPHA_STORE_SUPABASE_URL,object_path);
+    let response=Client::builder().timeout(Duration::from_secs(60))
+        .user_agent(format!("AlphaLauncher/{}",ALPHACLIENT_VERSION)).build()
+        .map_err(|e|format!("Could not create the Cosmetics Storage connection: {}",e))?
+        .post(endpoint).header("apikey",ALPHA_STORE_SUPABASE_PUBLISHABLE_KEY)
+        .bearer_auth(token).header("Content-Type","image/png")
+        .header("x-upsert","false").body(bytes).send()
+        .map_err(|e|format!("Could not upload cape image to Cosmetics Storage: {}",e))?;
+    let status=response.status();
+    if !status.is_success(){let body=response.text().unwrap_or_default();return Err(format!("Cosmetics Storage upload failed ({}): {}",status,body.chars().take(240).collect::<String>()));}
+    Ok(format!("{}/storage/v1/object/public/cosmetics/{}",ALPHA_STORE_SUPABASE_URL,object_path))
+}
+#[tauri::command]
 fn save_store_config(config:Value)->Result<Value,String>{alpha_store_rpc("save_store_config",json!({"config":config}))}
 
 // ============================================================
@@ -6855,6 +6878,7 @@ pub fn run()
                 get_notifications,
                 mark_notifications_read,
                 send_notification,
+                upload_store_cape_frame,
                 save_store_config,
                 admin_list_versions,
                 admin_list_players,
