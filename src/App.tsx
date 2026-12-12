@@ -1204,7 +1204,7 @@ console.error("Developer permission check failed:", errorMessage);
     { name: "Versions", icon: "▣" },
     { name: "Mods", icon: "◆" },
     { name: "Community", icon: "◉" },
-    { name: "Friends", icon: "♧" },
+    { name: "Friends", icon: "♧◇" },
     { name: "Website", icon: "◇" },
     { name: "Developer", icon: "⌘" },
     { name: "Chats", icon: "✉" },
@@ -1294,7 +1294,7 @@ console.error("Developer permission check failed:", errorMessage);
               .filter((item) => item.name !== "Developer" || developerAuthorized || canManageReleases)
               .map((item) => (
               <span key={item.name}>
-                {(item.name === "Store" || item.name === "Developer") && <div className="nav-separator" />}
+                {item.name === "Website" && <div className="nav-separator" />}
                 <button
                   type="button"
                   title={!sidebarExpanded ? item.name : undefined}
@@ -1304,6 +1304,7 @@ console.error("Developer permission check failed:", errorMessage);
                   <span className="nav-icon">{item.icon}</span>
                   {sidebarExpanded && <span>{item.name}</span>}
                 </button>
+                {item.name === "Alpha Nexus" && <div className="nav-separator" />}
               </span>
             ))}
 
