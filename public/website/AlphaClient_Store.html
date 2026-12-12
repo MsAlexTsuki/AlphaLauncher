@@ -288,7 +288,7 @@ const THEMES={
  staal:{n:"Steel",c:["#0e1013","#16191d","#2a2f36","#eef1f5","#939aa5","#9fb4cc"]},
  middernacht:{n:"Middernacht",c:["#050507","#0c0c10","#1f1f26","#f4f4f7","#8b8b96","#ffffff"]}
 };
-function applyTheme(){const t=THEMES[xSeasonTheme()||CFG.theme]||THEMES.nacht,r=document.documentElement.style;["bg","bg2","line","text","muted","acc"].forEach((k,i)=>r.setProperty("--"+k,t.c[i]));if(CFG.accent&&!xSeasonTheme())r.setProperty("--acc",CFG.accent)}
+function applyTheme(){const season=typeof xSeasonTheme==="function"?xSeasonTheme():null,t=THEMES[season||CFG.theme]||THEMES.nacht,r=document.documentElement.style;["bg","bg2","line","text","muted","acc"].forEach((k,i)=>r.setProperty("--"+k,t.c[i]));if(CFG.accent&&!season)r.setProperty("--acc",CFG.accent)}
 applyTheme();
 const byId=id=>I.find(i=>i.id===id),SKIN=makeSkin();
 
