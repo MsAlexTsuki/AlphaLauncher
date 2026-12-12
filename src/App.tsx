@@ -12,7 +12,6 @@ import RankPermissionsManager from "./RankPermissionsManager";
 import ClientModPermissionsManager from "./ClientModPermissionsManager";
 import DeveloperAccountTools from "./DeveloperAccountTools";
 import ModsPage from "./ModsPage";
-import AlphaCoinsWallet from "./AlphaCoinsWallet";
 import "./App.css";
 
 type WebsiteTab = "Home" | "Store" | "Cape Vault";
@@ -1436,7 +1435,6 @@ console.error("Developer permission check failed:", errorMessage);
                     onClick={() => setWebsiteTab(tab)}>{tab}</button>
                 ))}
               </div>
-              {websiteTab === "Store" && <AlphaCoinsWallet />}
               <iframe key={`${websiteTab}-${alphaAccountUser?.id ?? "signed-out"}`}
                 title={`AlphaClient ${websiteTab}`}
                 src={websiteTab === "Home" ? "/website/AlphaClient_Home.html"
