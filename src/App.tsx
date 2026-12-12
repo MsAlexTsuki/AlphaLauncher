@@ -273,6 +273,20 @@ function LauncherApp() {
   }, []);
   const [page, setPage] = useState<Page>("Home");
   const [websiteTab, setWebsiteTab] = useState<WebsiteTab>("Home");
+  const [isAlphaCoinsWalletOpen, setIsAlphaCoinsWalletOpen] = useState(false);
+  const websiteFrameRef = useRef<HTMLIFrameElement | null>(null);
+
+  useEffect(() => {
+    const handleStoreMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== websiteFrameRef.current?.contentWindow) return;
+      if (event.data?.type === "alphaclient:open-alpha-coins-wallet") {
+        setIsAlphaCoinsWalletOpen(true);
+      }
+    };
+    window.addEventListener("message", handleStoreMessage);
+    return () => window.removeEventListener("message", handleStoreMessage);
+  }, []);
   const [chatTargetFriendId, setChatTargetFriendId] = useState<string | null>(null);
   const [chatProfileTargetId, setChatProfileTargetId] = useState<string | null>(null);
   const [communityLoginRequested, setCommunityLoginRequested] = useState(false);
@@ -1436,13 +1450,22 @@ console.error("Developer permission check failed:", errorMessage);
                     onClick={() => setWebsiteTab(tab)}>{tab}</button>
                 ))}
               </div>
-              {websiteTab === "Store" && <AlphaCoinsWallet />}
-              <iframe key={`${websiteTab}-${alphaAccountUser?.id ?? "signed-out"}`}
+              <iframe ref={websiteFrameRef} key={`${websiteTab}-${alphaAccountUser?.id ?? "signed-out"}`}
                 title={`AlphaClient ${websiteTab}`}
                 src={websiteTab === "Home" ? "/website/AlphaClient_Home.html"
                   : websiteTab === "Store" ? "/website/AlphaClient_Store.html"
                   : "/website/AlphaClient_Cape_Vault_Launcher.html"}
                 className="website-frame" />
+              {websiteTab === "Store" && isAlphaCoinsWalletOpen && (
+                <div className="alpha-coins-wallet-overlay" role="presentation" onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setIsAlphaCoinsWalletOpen(false);
+                }}>
+                  <section className="alpha-coins-wallet-dialog" role="dialog" aria-modal="true" aria-label="Alpha Account Wallet">
+                    <button type="button" className="alpha-coins-wallet-close" onClick={() => setIsAlphaCoinsWalletOpen(false)} aria-label="Close wallet">×</button>
+                    <AlphaCoinsWallet />
+                  </section>
+                </div>
+              )}
             </div>
           )}
 
