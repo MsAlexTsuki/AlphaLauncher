@@ -5495,6 +5495,57 @@ fn set_store_auth_token(access_token: Option<String>) -> Result<(), String> {
 // ============================================================
 // ALPHA STORE PLAYER COMMANDS
 // ============================================================
+fn alpha_level_rest_get(client:&Client,path:&str,token:&str)->Result<Value,String>{
+    let response=client.get(format!("{}/rest/v1/{}",ALPHA_STORE_SUPABASE_URL,path))
+        .header("apikey",ALPHA_STORE_SUPABASE_PUBLISHABLE_KEY)
+        .header("Accept","application/json")
+        .bearer_auth(token)
+        .send().map_err(|e|format!("Could not reach Alpha Level: {}",e))?;
+    let status=response.status();
+    let body=response.text().map_err(|e|format!("Could not read Alpha Level response: {}",e))?;
+    if !status.is_success(){
+        let detail=serde_json::from_str::<Value>(&body).ok()
+            .and_then(|v|v.get("message").or_else(||v.get("msg")).or_else(||v.get("error_description"))
+                .and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(||"The Alpha Level service rejected the request.".to_string());
+        return Err(format!("Alpha Level request failed ({}): {}",status,detail));
+    }
+    serde_json::from_str::<Value>(&body).map_err(|e|format!("Alpha Level returned invalid data: {}",e))
+}
+
+#[tauri::command]
+fn get_alpha_level_overview()->Result<Value,String>{
+    let token=alpha_store_auth_token_state().lock()
+        .map_err(|_|"Could not access the Alpha Account Store session.".to_string())?
+        .clone().ok_or_else(||"Sign in with your Alpha Account to view Alpha Level.".to_string())?;
+    let client=Client::builder().timeout(Duration::from_secs(8)).build()
+        .map_err(|e|format!("Could not create the Alpha Level connection: {}",e))?;
+    let user_response=client.get(format!("{}/auth/v1/user",ALPHA_STORE_SUPABASE_URL))
+        .header("apikey",ALPHA_STORE_SUPABASE_PUBLISHABLE_KEY)
+        .header("Accept","application/json")
+        .bearer_auth(&token)
+        .send().map_err(|e|format!("Could not verify the Alpha Account: {}",e))?;
+    if !user_response.status().is_success(){
+        return Err("The Alpha Account session is invalid or expired. Sign in again.".to_string());
+    }
+    let user:Value=user_response.json().map_err(|e|format!("Could not read the Alpha Account identity: {}",e))?;
+    let user_id=user.get("id").and_then(Value::as_str)
+        .ok_or_else(||"The Alpha Account identity is missing.".to_string())?;
+    if user_id.is_empty()||!user_id.chars().all(|c|c.is_ascii_hexdigit()||c=='-'){
+        return Err("The Alpha Account identity is invalid.".to_string());
+    }
+    let profile_path=format!("alpha_level_profiles?select=total_xp&user_id=eq.{}&limit=1",user_id);
+    let profiles=alpha_level_rest_get(&client,&profile_path,&token)?;
+    let curve=alpha_level_rest_get(&client,"alpha_level_curve?select=level,xp_required&order=level.asc",&token)?;
+    let levels=alpha_level_rest_get(&client,"alpha_level_levels?select=level,level_id&order=level.asc",&token)?;
+    if !profiles.is_array()||!curve.is_array()||!levels.is_array(){
+        return Err("The Alpha Level service returned an unexpected data format.".to_string());
+    }
+    let total_xp=profiles.as_array().and_then(|rows|rows.first())
+        .and_then(|row|row.get("total_xp")).and_then(Value::as_u64).unwrap_or(0);
+    Ok(json!({"total_xp":total_xp,"curve":curve,"levels":levels}))
+}
+
 #[tauri::command] fn get_store_state()->Result<Value,String>{alpha_store_rpc("get_store_state",json!({}))}
 #[tauri::command]
 fn purchase(app:tauri::AppHandle,id:String)->Result<bool,String>{
@@ -6867,6 +6918,7 @@ pub fn run()
                 get_minecraft_process_status,
                 set_store_auth_token,
                 get_store_state,
+                get_alpha_level_overview,
                 purchase,
                 gift_item,
                 redeem_code,
