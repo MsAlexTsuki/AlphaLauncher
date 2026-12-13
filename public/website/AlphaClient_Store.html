@@ -229,7 +229,7 @@ const RBADGE={rank_vip:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACA
 let pendingBadge=null;
 function texFor(i){if(i.cat==="ranks"){i.img=i.badge||RBADGE[i.id]||null;return}if(i.layer||i.pic){customTex(i);return}if(i.cat==="wings"){i.wcv=makeWings(...i.cape);i.img=wthumb(i.wcv);i.tex=null}else if(i.capeFrames&&i.capeFrames.length){i.wcv=null;i.tex=i.tex||cvs(64,32);let ok=0;const ims=i.capeFrames.map(src=>{const im=new Image();im.crossOrigin="anonymous";
   im.onload=()=>{if(++ok<ims.length)return;const W=ims[0].naturalWidth,c=cvs(W,W/2);c.getContext("2d").drawImage(ims[0],0,0,W,W/2);i.frameImgs=ims;i.sheet=null;i.frames=ims.length;i.tex=c;i.img=thumb(c);if(tab==="admin")admin();else draw()};im.src=src;return im})}
- else if(i.capeImg){const im=new Image();i.wcv=null;i.tex=i.tex||cvs(64,32);
+ else if(i.capeImg){const im=new Image();im.crossOrigin="anonymous";i.wcv=null;i.tex=i.tex||cvs(64,32);
   im.onload=()=>{const W=im.naturalWidth,H=im.naturalHeight,old=W*17===H*22,fh=old?H:W/2,c=cvs(W,fh);c.getContext("2d").drawImage(im,0,0,W,fh,0,0,W,fh);i.sheet=im;i.frameImgs=null;i.frames=old?1:Math.max(1,Math.round(H/fh));i.tex=c;i.img=old?i.capeImg:thumb(c);if(tab==="admin")admin();else draw()};im.src=i.capeImg}else if(i.cape){i.tex=makeCape(...i.cape);i.img=thumb(i.tex);i.wcv=null}}
 
 /* ===== Items ===== */
