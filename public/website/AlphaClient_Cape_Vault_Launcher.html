@@ -1326,7 +1326,7 @@ function renderSettings() {
   const gCom = sGroup('Community ideas', '',
     sToggle('ideasOn', 'Accept cape ideas from the community', 'Turns the “Add cape idea” button on or off.'),
     sToggle('ideasDesc', 'Require a short description', 'At least 10 characters about the idea.'),
-    sSelect('ideaStatus', 'New ideas land on status', '', STATUSES.map(s => [s, s])));
+    h('p', {class: 'gh', text: 'New submissions are stored in the separate Community Ideas catalog with Pending status.'}));
 
   /* Uploads */
   const defColl = h('input', {type: 'text', maxlength: 60, list: 'colls', placeholder: 'None', 'aria-label': 'Default collection'}); defColl.value = CFG.defColl;
