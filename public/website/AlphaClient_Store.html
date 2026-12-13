@@ -404,13 +404,68 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-t]"),c=e.target.closest("[data-id]");if(t){tab=t.dataset.t;$("q").value="";draw()}else if(c)open(byId(c.dataset.id))});
 $("q").oninput=draw;
 addEventListener("resize",()=>{if(hv)fit(hv,$("hcv"));if(mv&&cur)fit(mv,$("mcv"))});
-(async()=>{try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);S.user=s.username||S.user;S.admin=!!s.is_admin;S.founder=!!s.is_admin&&s.is_founder!==false;S.perms=Array.isArray(s.permissions)?s.permissions:null;S.role=s.role==="designer"?"developer":(s.role||null);S.streak=s.streak||0;S.claimed=!!s.claimed_today;if(s.config)applyConfig(s.config);(s.equipped||[]).forEach(id=>{const i=byId(id);if(i&&slot(i))S.eq[slot(i)]=id})}}catch(e){}applyUI();const st=UI().start;if(st&&CATS[st])tab=st;draw()})();
+(async()=>{try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);S.user=s.username||S.user;S.admin=!!s.is_admin;S.founder=!!s.is_admin&&s.is_founder!==false;S.perms=Array.isArray(s.permissions)?s.permissions:null;S.role=s.role==="designer"?"developer":(s.role||null);S.streak=s.streak||0;S.claimed=!!s.claimed_today;if(s.config)applyConfig(s.config);(s.equipped||[]).forEach(id=>{const i=byId(id);if(i&&slot(i))S.eq[slot(i)]=id})}}catch(e){}try{await syncVaultStoreItems(!!S.admin,{silent:true})}catch(e){console.warn("Cape Vault sync failed:",e)}applyUI();const st=UI().start;if(st&&CATS[st])tab=st;draw();watchVaultStoreChanges()})();
 /* ===== Admin: store beheren. Publiceren roept save_store_config({config}) aan; get_store_state mag config teruggeven ===== */
 let aTab="items",editId=null,delId=null,unsaved=false;
+let vaultStoreClient=null,vaultCapeRemoved=[];
 const RARS=Object.keys(RN),ACATS=["capes","wings","emotes","ranks","modules"];
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function opt(l,v,lab=x=>x){return l.map(k=>`<option value="${k}" ${k===v?"selected":""}>${lab(k)}</option>`).join("")}
 function checks(l,sel){return l.map(i=>`<label class="ck"><input type="checkbox" value="${i.id}" ${sel.includes(i.id)?"checked":""}>${esc(i.name)}</label>`).join("")}
+async function getVaultStoreClient(){
+ const fromWindow=()=>{if(window.alphaSupabase)return window.alphaSupabase;try{if(window.parent&&window.parent!==window&&window.parent.alphaSupabase)return window.parent.alphaSupabase}catch(e){}return null};
+ for(let attempt=0;attempt<50;attempt++){const client=fromWindow();if(client){vaultStoreClient=client;return client}await new Promise(resolve=>setTimeout(resolve,100))}
+ return fromWindow();
+}
+async function syncVaultStoreItems(includeApproved=false,options={}){
+ const sb=await getVaultStoreClient();if(!sb){if(!options.silent)toast("The Launcher's authenticated Supabase connection is unavailable.");return false}
+ if(includeApproved){const {data:allowed,error:permissionError}=await sb.rpc("can_manage_capes");if(permissionError||!allowed)throw new Error("Cape Vault management permission is required to import approved capes.")}
+ let query=sb.from("capes").select("id,name,status,asset_path,frames,frame_ms,w,h,store_item_id").order("added",{ascending:false});
+ if(!includeApproved){const ids=I.filter(i=>i.vaultCapeId).map(i=>i.vaultCapeId);if(!ids.length)return false;query=query.in("id",ids)}
+ const {data:rows,error}=await query;if(error)throw error;
+ let added=0,updated=0;
+ for(const row of rows||[]){
+  let item=I.find(i=>i.vaultCapeId===row.id);
+  if(!item&&includeApproved&&(row.status==="Approved"||row.status==="Live")){
+   let id=row.store_item_id||("cape_vault_"+String(row.id).toLowerCase().replace(/[^a-z0-9_-]+/g,"_").replace(/^_+|_+$/g,""));
+   if(byId(id)&&!byId(id).vaultCapeId)id="cape_vault_"+String(row.id).toLowerCase().replace(/[^a-z0-9_-]+/g,"_").replace(/^_+|_+$/g,"");
+   item=byId(id);
+   if(!item){item={id,cat:"capes",name:row.name,rar:"common",price:500,desc:"Cape from the AlphaClient Cape Vault.",cape:["#444466","#111122","#ffc740"],hidden:row.status!=="Live",isnew:true,until:null,stock:null,from:"cape-vault",vaultCapeId:row.id};I.push(item);added++}
+  }
+  if(!item)continue;
+  const oldName=item.name,oldHidden=!!item.hidden,oldFrames=Number(item.frames)||1;
+  item.name=row.name;item.vaultCapeId=row.id;item.from="cape-vault";item.hidden=row.status!=="Live";
+  item.frameMs=Math.max(1,Number(row.frame_ms)||50);
+  const framePaths=Array.isArray(row.frames)?row.frames.filter(p=>typeof p==="string"&&p):[];
+  const paths=framePaths.length?framePaths:[row.asset_path].filter(Boolean);
+  if(!paths.length)throw new Error("Cape Vault cape has no stored image: "+row.name);
+  const signed=await Promise.all(paths.map(async objectPath=>{const {data,error}=await sb.storage.from("capes").createSignedUrl(objectPath,86400);if(error)throw error;return data.signedUrl}));
+  if(framePaths.length){item.capeFrames=signed;delete item.capeImg;item.frames=signed.length}
+  else{item.capeImg=signed[0];delete item.capeFrames;item.frames=1}
+  item.fps=Math.max(1,Math.min(30,Math.round(1000/item.frameMs)));
+  item.cape=item.cape||["#444466","#111122","#ffc740"];
+  texFor(item);
+  if(oldName!==item.name||oldHidden!==!!item.hidden||oldFrames!==(Number(item.frames)||1))updated++;
+  if(includeApproved&&row.store_item_id!==item.id)unsaved=true;
+ }
+ if(added||updated){if(includeApproved)unsaved=true;if(tab==="admin"&&aTab==="items")admin();else if(tab!=="admin")draw()}
+ if(!options.silent)toast("Cape Vault sync complete: "+added+" added, "+updated+" updated.");
+ return true;
+}
+async function publishVaultCapeStatuses(){
+ const linked=I.filter(i=>i.vaultCapeId),removed=[...new Set(vaultCapeRemoved)];
+ if(!linked.length&&!removed.length)return;
+ const sb=await getVaultStoreClient();if(!sb)throw new Error("Authenticated Supabase connection unavailable.");
+ const {data:allowed,error:permissionError}=await sb.rpc("can_manage_capes");if(permissionError||!allowed)throw new Error("Cape Vault management permission denied.");
+ for(const item of linked){const {error}=await sb.from("capes").update({status:item.hidden?"Approved":"Live",store_item_id:item.id}).eq("id",item.vaultCapeId);if(error)throw error}
+ for(const id of removed){const {error}=await sb.from("capes").update({status:"Approved"}).eq("id",id);if(error)throw error}
+ vaultCapeRemoved=[];
+}
+async function watchVaultStoreChanges(){
+ const sb=await getVaultStoreClient();if(!sb||!sb.channel)return;
+ const channel=sb.channel("alpha-store-cape-vault-sync").on("postgres_changes",{event:"*",schema:"public",table:"capes"},()=>{syncVaultStoreItems(!!S.admin,{silent:true}).catch(e=>console.warn("Cape Vault realtime sync failed:",e))}).subscribe();
+ window.addEventListener("beforeunload",()=>sb.removeChannel(channel),{once:true});
+}
 function applyConfig(c){if(c.items){I.length=0;c.items.forEach(i=>{texFor(i);I.push(i)})}if(c.bundle)Object.assign(BUNDLE,c.bundle);if(c.daily)Object.assign(CFG,c.daily);applyTheme();registerCats();applyUI()}
 function form(e){const c=e.cape||["#444466","#111122","#ffc740"];return `<div class="form" id="f">
  <label>Name<input name="name" value="${esc(e.name)}"></label><label>Category<select name="cat">${opt(ACATS,e.cat,k=>CATS[k])}</select></label>
@@ -509,13 +564,13 @@ function saveItem(){if(!$("f").querySelector("[name=badgeimg]").files[0])pending
  if(CCAT()[cat]){if(pendingLayer){if(CCAT()[cat].type==="skin"){i.layer=pendingLayer;delete i.pic}else{i.pic=pendingLayer;delete i.layer}}texFor(i)}else{delete i.layer;delete i.pic;delete i.layerCv}pendingLayer=null;
  if(cat==="ranks"){if(pendingBadge)i.badge=pendingBadge;texFor(i)}else delete i.badge;pendingBadge=null;
  editId=null;unsaved=true;toast(name+" saved");admin()}
-function removeItem(id){const k=I.findIndex(i=>i.id===id);if(k<0)return;const nm=I[k].name;I.splice(k,1);BUNDLE.items=BUNDLE.items.filter(x=>x!==id);bundles().forEach(b=>b.items=b.items.filter(x=>x!==id));CFG.daily=CFG.daily.filter(x=>x!==id);for(const s in S.eq)if(S.eq[s]===id)delete S.eq[s];unsaved=true;toast(nm+" deleted")}
+function removeItem(id){const k=I.findIndex(i=>i.id===id);if(k<0)return;const removedItem=I[k],nm=removedItem.name;if(removedItem.vaultCapeId&&!vaultCapeRemoved.includes(removedItem.vaultCapeId))vaultCapeRemoved.push(removedItem.vaultCapeId);I.splice(k,1);BUNDLE.items=BUNDLE.items.filter(x=>x!==id);bundles().forEach(b=>b.items=b.items.filter(x=>x!==id));CFG.daily=CFG.daily.filter(x=>x!==id);for(const s in S.eq)if(S.eq[s]===id)delete S.eq[s];unsaved=true;toast(nm+" deleted")}
 function saveBundle(){Object.assign(BUNDLE,{name:fv("bn").trim()||BUNDLE.name,price:Math.max(0,+fv("bp")||0),desc:fv("bd"),items:picked()});unsaved=true;toast("Bundle saved");admin()}
 function saveDaily(){Object.assign(CFG,{dailyMode:fv("mode"),dailyCount:Math.min(12,Math.max(1,+fv("count")||6)),daily:picked()});unsaved=true;toast("Daily shop saved");admin()}
 async function publish(){if(xPref().confirm&&!publish._c){publish._c=1;toast("Click Publish again to confirm.");setTimeout(()=>publish._c=0,4000);return}publish._c=0;const config=cfgJSON();
- try{const note=PNOTE.trim().slice(0,140).replace(/\.+$/,"");if(T)await call("save_store_config",{config});VERS.unshift({at:new Date().toISOString(),by:S.user,config:JSON.parse(JSON.stringify(config)),note});PNOTE="";VERS.length=Math.min(VERS.length,20);unsaved=false;xsnap();toast((T?"Store published":"Published (demo: this session only)")+(note?": "+note:""));admin()}catch(e){console.error("save_store_config failed",e);toast("Publishing failed: "+String((e&&e.message)||e).slice(0,200))}}
+ try{const note=PNOTE.trim().slice(0,140).replace(/\.+$/,"");if(T)await call("save_store_config",{config});let vaultWarning="";try{await publishVaultCapeStatuses()}catch(syncError){vaultWarning=String((syncError&&syncError.message)||syncError)}VERS.unshift({at:new Date().toISOString(),by:S.user,config:JSON.parse(JSON.stringify(config)),note});PNOTE="";VERS.length=Math.min(VERS.length,20);unsaved=!!vaultWarning;xsnap();toast((T?"Store published":"Published (demo: this session only)")+(note?": "+note:"")+(vaultWarning?" · Cape Vault status sync failed: "+vaultWarning:""));admin()}catch(e){console.error("save_store_config failed",e);toast("Publishing failed: "+String((e&&e.message)||e).slice(0,200))}}
 $("main").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||tab!=="admin")return;const a=b.dataset.a,k=b.dataset.k;
- if(a==="import-alpha-cosmetics")return addAlphaCosmetics();if(a==="setsave")return saveSettings();if(a==="refund")return refund(+k);if(a==="evsave")return saveEvent();if(a==="gen")return genCodes();if(a==="vres")return restoreV(+k);if(a==="bk"){bulk(k);return admin()}if(a==="bsave")return saveBundleV2();if(a==="catadd")return addCat();if(a==="catdel")return delCat(k);if(a==="rsave")return saveRewards();if(a==="bimp")return importCfg();if(a==="bsel"){const t=$("bout");t.focus();t.select();try{navigator.clipboard.writeText(t.value).catch(()=>{})}catch(err){}toast("Config selected. Copy it if it wasn’t copied yet.");return}
+ if(a==="import-alpha-cosmetics")return addAlphaCosmetics();if(a==="sync-vault-capes")return syncVaultStoreItems(true).catch(e=>toast("Cape Vault sync failed: "+String((e&&e.message)||e).slice(0,180)));if(a==="setsave")return saveSettings();if(a==="refund")return refund(+k);if(a==="evsave")return saveEvent();if(a==="gen")return genCodes();if(a==="vres")return restoreV(+k);if(a==="bk"){bulk(k);return admin()}if(a==="bsave")return saveBundleV2();if(a==="catadd")return addCat();if(a==="catdel")return delCat(k);if(a==="rsave")return saveRewards();if(a==="bimp")return importCfg();if(a==="bsel"){const t=$("bout");t.focus();t.select();try{navigator.clipboard.writeText(t.value).catch(()=>{})}catch(err){}toast("Config selected. Copy it if it wasn’t copied yet.");return}
  if(a==="nsave")return saveNotice();if(a==="ssave")return saveSales();if(a==="cadd")return addCode();if(["pgive","ptake","pitem","prem"].includes(a))return playerAct(a,k);if(a==="esave")return saveEmote();if(a==="save")return saveItem();if(a==="savebundle")return saveBundle();if(a==="savedaily")return saveDaily();if(a==="publish")return publish();if(a==="back"){if(xPref().leave&&unsaved&&!admin._lv){admin._lv=1;toast("You have unpublished changes. Click Back to store again to leave anyway.");setTimeout(()=>admin._lv=0,4000);return}admin._lv=0;if(av){av.dispose();av=null}ED=null;tab="shop";draw();return}
  if(a==="sub"){aTab=k;editId=null;delId=null;ED=null;RDRAFT=null;BED=null;EVED=null;VRES=null;
   if(k==="versions"&&T&&!VRL){VRL=1;call("admin_list_versions").then(r=>{if(r)VERS=r;admin()}).catch(()=>toast("Failed to load versions."))}
@@ -657,7 +712,7 @@ function saveNotice(){CFG.notice={text:fv("ntext").trim(),on:$("f").querySelecto
 const vis=i=>!i.hidden&&(!i.from||Date.now()>=new Date(i.from).getTime())&&(!i.until||Date.now()<new Date(i.until).getTime());
 const left=t=>{const s=Math.max(0,(new Date(t)-Date.now())/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
 /* ===== Config en back-up ===== */
-function cfgJSON(){return{items:I.map(({id,cat,name,rar,price,sale,desc,cape,capeImg,capeFrames,frames,fps,layer,pic,badge,anim,prefix,perks,hidden,isnew,until,stock,from})=>({id,cat,name,rar,price,sale,desc,cape,capeImg,capeFrames,frames,fps,layer,pic,badge,anim,prefix,perks,hidden,isnew,until,stock,from})),bundle:{...BUNDLE},daily:{...CFG}}}
+function cfgJSON(){return{items:I.map(i=>{const {id,cat,name,rar,price,sale,desc,cape,capeImg,capeFrames,frames,fps,layer,pic,badge,anim,prefix,perks,hidden,isnew,until,stock,from,vaultCapeId,frameMs}=i;const item={id,cat,name,rar,price,sale,desc,cape,frames,fps,layer,pic,badge,anim,prefix,perks,hidden,isnew,until,stock,from,vaultCapeId,frameMs};if(!vaultCapeId){item.capeImg=capeImg;item.capeFrames=capeFrames}return item}),bundle:{...BUNDLE},daily:{...CFG}}}
 function backupBody(){return `<div class="sec"><h2>Create backup</h2></div><div class="form"><label class="full">Current store config (JSON)<textarea id="bout" readonly>${esc(JSON.stringify(cfgJSON(),null,2))}</textarea></label><div class="full fa"><button class="btn ghost" data-a="bsel">Copy</button></div></div>
  <div class="sec"><h2>Restore backup</h2></div><div class="form"><label class="full">Paste a previously copied config here<textarea id="bin" placeholder='{"items":[...]}'></textarea></label><div class="full fa"><button class="btn" data-a="bimp">Restore</button></div></div>`}
 function importCfg(){let c;try{c=JSON.parse($("bin").value)}catch(e){toast("This isn’t valid JSON.");return}if(!c||!Array.isArray(c.items)){toast("This config is missing the items list.");return}
@@ -703,7 +758,7 @@ function addCat(){const name=fv("cname").trim();if(!name){toast("Give the catego
  CFG.cats={...CCAT(),["c"+Date.now().toString(36)]:{name,type:fv("ctype2")}};registerCats();unsaved=true;toast("Category "+name+" toegevoegd");draw()}
 function delCat(k){if(I.some(i=>i.cat===k)){toast("Delete or move the items in this category first.");return}const nm=CCAT()[k].name;const C={...CCAT()};delete C[k];CFG.cats=C;delete CATS[k];ACATS.splice(ACATS.indexOf(k),1);unsaved=true;toast("Category "+nm+" deleted");draw()}
 /* ===== Geanimeerde capes: sprite sheet met frames onder elkaar ===== */
-(function capeAnim(t){[hv,mv,av].forEach(v=>{const c=v&&v._cape;if(!c||!(c.frames>1)||!(c.sheet||c.frameImgs))return;const f=Math.floor((t||0)/1000*(c.fps||8))%c.frames;if(v._cf===f)return;v._cf=f;
+(function capeAnim(t){[hv,mv,av].forEach(v=>{const c=v&&v._cape;if(!c||!(c.frames>1)||!(c.sheet||c.frameImgs))return;const frameInterval=c.frameMs>0?c.frameMs:1000/(c.fps||8),f=Math.floor((t||0)/frameInterval)%c.frames;if(v._cf===f)return;v._cf=f;
  const W=c.tex.width,H=c.tex.height,x=c.tex.getContext("2d");x.clearRect(0,0,W,H);c.frameImgs?x.drawImage(c.frameImgs[f],0,0,W,H):x.drawImage(c.sheet,0,f*H,W,H,0,0,W,H);v.loadCape(c.tex,{backEquipment:"cape"})});requestAnimationFrame(capeAnim)})();
 /* ===== Cape-upload: losse PNG, sprite sheet of meerdere frames (HD, bijv. 1024x512) ===== */
 const readURL=file=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
@@ -812,7 +867,7 @@ function dashBody(){const now=Date.now(),wk=PUR.filter(p=>now-new Date(p.at)<7*8
 let IQ="",ICAT="all",SEL=new Set(),BKDEL=0;
 let iList=()=>I.filter(i=>(ICAT==="all"||i.cat===ICAT)&&i.name.toLowerCase().includes(IQ.toLowerCase()));
 function itemsBody(){const e=editId==="new"?{cat:"capes",name:"",rar:"common",price:500,desc:""}:editId?byId(editId):null,L=iList(),G="grid-template-columns:22px 14px 2fr 1fr 1fr 1fr auto auto auto";
- return `<div class="sec"><h2>Items</h2><div class="fa"><button class="btn ghost" data-a="import-alpha-cosmetics">Add existing AlphaClient cosmetics</button><button class="btn" data-a="new">New item</button></div></div><p class="pnote">Adds the current AlphaClient cape catalog and Wave emote as editable Store items with suggested AlphaCoin prices. Existing matching item IDs are skipped.</p>${e?form(e):""}
+ return `<div class="sec"><h2>Items</h2><div class="fa"><button class="btn ghost" data-a="sync-vault-capes">Sync Cape Vault</button><button class="btn ghost" data-a="import-alpha-cosmetics">Add existing AlphaClient cosmetics</button><button class="btn" data-a="new">New item</button></div></div><p class="pnote">Approved Cape Vault uploads are imported as hidden Store drafts. Set their price, rarity and visibility here, then publish to mark visible capes Live. Live capes and their private Storage images are refreshed automatically.</p>${e?form(e):""}
  <div class="form"><label style="grid-column:1/3">Search items<input data-iq="1" value="${esc(IQ)}" placeholder="Name"></label><label style="grid-column:3/-1">Category<select data-icat="1"><option value="all">All categories</option>${opt(ACATS,ICAT,k=>CATS[k])}</select></label></div>
  ${SEL.size?`<div class="bulk"><b>${SEL.size} selected</b><button class="kb" data-a="bk" data-k="hide">Hide</button><button class="kb" data-a="bk" data-k="show">Show</button><button class="kb" data-a="bk" data-k="new">Mark as new</button><button class="kb" data-a="bk" data-k="unnew">Remove new</button>
   <label class="lab" style="flex-direction:row;align-items:center;gap:6px">Price <input class="sin" id="bkp" type="number" min="1" max="90" value="10">%</label><button class="kb" data-a="bk" data-k="up">Raise</button><button class="kb" data-a="bk" data-k="down">Lower</button>
