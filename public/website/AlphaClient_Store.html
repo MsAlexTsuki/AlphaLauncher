@@ -3559,16 +3559,43 @@ function home(){["u5end","u5wish"].forEach(id=>{const o=$(id);if(o)o.remove()});
 
 /* ---------- player level ---------- */
 const lv=document.createElement("div");lv.id="u5lvl";lv.setAttribute("role","button");lv.tabIndex=0;document.querySelector("header").appendChild(lv);
-function lvl(){const spent=PUR.filter(p=>p.player===S.user&&!p.refunded).reduce((a,p)=>a+(+p.price||0),0),own=I.filter(i=>S.owned.has(i.id)).length;
- const xp=Math.floor(spent/20)+own*20,L=Math.floor(Math.sqrt(xp/60))+1,lo=60*(L-1)*(L-1),hi=60*L*L;
- return{xp,L,lo,hi,pc:Math.round((xp-lo)/(hi-lo)*100)}}
-function paintLvl(){let v;try{v=lvl()}catch(e){return}
- lv.innerHTML=`<span>Lv ${v.L}</span><div class="meter"><i style="width:${v.pc}%"></i></div>`;lv.title=n(v.hi-v.xp)+" XP to level "+(v.L+1);lv.setAttribute("aria-label","Level "+v.L+", "+n(v.hi-v.xp)+" XP to next level");
- const had=pLoad("alphaclient_u5lvl",0);if(had&&v.L>had)toast("⭐ Level up! You are now level "+v.L);if(v.L!==had)pSave("alphaclient_u5lvl",v.L);return v}
-lv.onclick=()=>{const v=lvl();toast("Level "+v.L+" · "+n(v.hi-v.xp)+" XP to level "+(v.L+1)+" (buy items to earn XP)")};
+let ALPHA_LEVEL_OVERVIEW=null,ALPHA_LEVEL_ERROR="Sign in with your Alpha Account to view Alpha Level.";
+function lvl(){
+ if(!ALPHA_LEVEL_OVERVIEW)return null;
+ let remaining=Math.max(0,Number(ALPHA_LEVEL_OVERVIEW.total_xp)||0);
+ const xp=remaining,curve=Array.isArray(ALPHA_LEVEL_OVERVIEW.curve)?ALPHA_LEVEL_OVERVIEW.curve:[];
+ let L=1,xpForNext=0,max=false;
+ for(let guard=0;guard<curve.length+1;guard++){
+  const row=curve.find(r=>Number(r.level)===L),required=row?Math.max(0,Number(row.xp_required)||0):0;
+  if(required<=0){max=true;break}
+  if(remaining<required){xpForNext=required;break}
+  remaining-=required;L++;
+ }
+ const pc=max?100:Math.max(0,Math.min(100,Math.round(remaining/xpForNext*100)));
+ return{xp,L,xpIntoLevel:remaining,xpForNext,remaining:max?0:Math.max(0,xpForNext-remaining),pc,max}
+}
+async function refreshAlphaLevel(){
+ try{
+  const data=await call("get_alpha_level_overview");
+  if(!data||!Array.isArray(data.curve))throw new Error("Alpha Level data is unavailable.");
+  ALPHA_LEVEL_OVERVIEW=data;ALPHA_LEVEL_ERROR="";
+ }catch(e){ALPHA_LEVEL_OVERVIEW=null;ALPHA_LEVEL_ERROR=String(e&&e.message||e||"Alpha Level data is unavailable.");}
+ try{paintLvl();if(typeof draw==="function")draw()}catch(e){}
+}
+function paintLvl(){const v=lvl();
+ if(!v){lv.innerHTML='<span>Lv —</span><div class="meter"><i style="width:0%"></i></div>';lv.title=ALPHA_LEVEL_ERROR;lv.setAttribute("aria-label",ALPHA_LEVEL_ERROR);return null}
+ lv.innerHTML=`<span>Lv ${v.L}</span><div class="meter"><i style="width:${v.pc}%"></i></div>`;
+ lv.title=v.max?n(v.xp)+" total XP · Maximum configured level":n(v.remaining)+" XP to level "+(v.L+1);
+ lv.setAttribute("aria-label",v.max?"Level "+v.L+", maximum configured level": "Level "+v.L+", "+n(v.remaining)+" XP to next level");
+ return v
+}
+lv.onclick=()=>{const v=lvl();toast(v?(v.max?"Level "+v.L+" · Maximum configured level · "+n(v.xp)+" total XP":"Level "+v.L+" · "+n(v.remaining)+" XP to level "+(v.L+1)):ALPHA_LEVEL_ERROR)};
 lv.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();lv.click()}};
-function lvPanel(){if(tab!=="mine"||$("q").value.trim()||shut5())return;let v;try{v=lvl()}catch(e){return}
- M.insertAdjacentHTML("beforeend",`<div class="uxp"><div class="sec"><h2>Alpha Level</h2><span>${n(v.xp)} XP</span></div><div class="panel"><div class="u5lv"><span class="big">${v.L}</span><div><b>${n(v.hi-v.xp)} XP to level ${v.L+1}</b><div class="meter" style="margin-top:6px"><i style="width:${v.pc}%"></i></div><small class="pnote" style="margin:0">Earn XP for every item you own and every coin you spend.</small></div></div></div></div>`)}
+function lvPanel(){if(tab!=="mine"||$("q").value.trim()||shut5())return;const v=lvl();
+ if(!v){M.insertAdjacentHTML("beforeend",`<div class="uxp"><div class="sec"><h2>Alpha Level</h2></div><div class="panel"><small class="pnote" style="margin:0">${String(ALPHA_LEVEL_ERROR).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}</small></div></div>`);return}
+ M.insertAdjacentHTML("beforeend",`<div class="uxp"><div class="sec"><h2>Alpha Level</h2><span>${n(v.xp)} XP</span></div><div class="panel"><div class="u5lv"><span class="big">${v.L}</span><div><b>${v.max?"Maximum configured level":n(v.remaining)+" XP to level "+(v.L+1)}</b><div class="meter" style="margin-top:6px"><i style="width:${v.pc}%"></i></div><small class="pnote" style="margin:0">Your Alpha Account XP is shared with AlphaClient.</small></div></div></div></div>`)}
+window.addEventListener("focus",refreshAlphaLevel);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshAlphaLevel()});
 
 /* ---------- card tilt and shine ---------- */
 let tc=null;const off=()=>{if(tc){tc.classList.remove("u5t");tc.style.removeProperty("--rx");tc.style.removeProperty("--ry");tc=null}};
