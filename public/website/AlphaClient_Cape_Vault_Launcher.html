@@ -1152,7 +1152,8 @@ function renderAdmin() {
     CFG.rows > 0 && list.length > shown.length ? h('div', {style: 'text-align:center;margin:14px'}, h('button', {class: 'btn sm', onclick: () => { state.aPages = (state.aPages || 1) + 1; schedule(); }}, 'Show more (' + (list.length - shown.length) + ' left)')) : null);
 }
 async function loadCommunityIdeas(force) {
-  if (!state.communityIdeas || state.communityIdeasLoading || (state.communityIdeasLoaded && !force)) return;
+  if (!state.communityIdeas) { state.communityIdeasError = 'Sign in with your Alpha account in the Launcher to access the cloud Community Ideas catalog.'; state.communityIdeasLoaded = true; return; }
+  if (state.communityIdeasLoading || (state.communityIdeasLoaded && !force)) return;
   state.communityIdeasLoading = true; state.communityIdeasError = null;
   try {
     state.communityIdeaRows = await state.communityIdeas.list();
