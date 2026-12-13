@@ -2178,8 +2178,14 @@ async function check(){
      const {data:row,error}=await sb.from("alpha_store_achievements").select("achievements").eq("user_id",user.id).maybeSingle();
      if(!error){
       const local=pLoad("alphaclient_ach",[]);
-      if(row&&Array.isArray(row.achievements)){pSave("alphaclient_ach",row.achievements);achCloudReady=true}
-      else{
+      if(row&&Array.isArray(row.achievements)){
+       const merged=[...new Set([...row.achievements,...(Array.isArray(local)?local:[])])];
+       if(merged.length!==row.achievements.length){
+        const {error:saveError}=await sb.from("alpha_store_achievements").upsert({user_id:user.id,achievements:merged,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+        if(saveError)throw saveError;
+       }
+       pSave("alphaclient_ach",merged);achCloudReady=true;
+      }else{
        const seed=Array.isArray(local)?local:[];
        const {error:saveError}=await sb.from("alpha_store_achievements").upsert({user_id:user.id,achievements:seed,updated_at:new Date().toISOString()},{onConflict:"user_id"});
        if(!saveError){pSave("alphaclient_ach",seed);achCloudReady=true}
