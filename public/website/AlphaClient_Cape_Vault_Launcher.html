@@ -1597,39 +1597,16 @@ const SUPABASE_URL = 'https://lescvpixttmmbnaluidd.supabase.co';
 const SUPABASE_ANON_KEY = 'PLAK_HIER_JE_ANON_KEY';
 const BUCKET = 'capes';
 const COMMUNITY_BUCKET = 'cape-community-ideas';
-const COSMETIC_BUCKET = 'cosmetics';
-const COSMETIC_PUBLIC_BASE = SUPABASE_URL + '/storage/v1/object/public/' + COSMETIC_BUCKET + '/';
-const COSMETIC_CAPES = [
-{id:'aurora_cape',name:'Aurora Cape',asset:'textures/aurora-cape-hd-1024x512.png'},
-{id:'animated_aurora_cape',name:'Animated Aurora',folder:'textures/aurora-animated-capes/frames',prefix:'aurora_cape_',count:24,ms:100},
-{id:'ember_cape',name:'Ember Cape',asset:'textures/ember-cape.png'},
-{id:'cyberhex_cape',name:'Cyberhex Cape',asset:'textures/cyberhex.png'},
-{id:'ice_crystal_cape',name:'Ice Crystal Cape',asset:'textures/ice-crystal.png'},
-{id:'inferno_cape',name:'Inferno Cape',asset:'textures/inferno.png'},
-{id:'matrix_glitch_cape',name:'Matrix Glitch Cape',asset:'textures/matrix-glitch.png'},
-{id:'royal_gold_cape',name:'Royal Gold Cape',asset:'textures/royal-gold.png'},
-{id:'sakura_night_cape',name:'Sakura Night Cape',asset:'textures/sakura-night.png'},
-{id:'solar_eclipse_cape',name:'Solar Eclipse Cape',asset:'textures/solar-eclipse.png'},
-{id:'synthwave_cape',name:'Synthwave Cape',asset:'textures/synthwave.png'},
-{id:'cosmic_nebula_cape',name:'Cosmic Nebula Cape',asset:'textures/cosmic-nebula.png'},
-{id:'deep_ocean_cape',name:'Deep Ocean Cape',asset:'textures/deep-ocean.png'},
-{id:'starfield_cape',name:'Starfield Cape',folder:'textures/infinite_capes_pack/starfield',count:32,ms:100},
-{id:'sakura_cape',name:'Sakura Cape',folder:'textures/infinite_capes_pack/sakura',count:32,ms:100},
-{id:'aurora_infinite_cape',name:'Aurora Infinite Cape',folder:'textures/infinite_capes_pack/aurora',count:32,ms:100},
-{id:'pixelgarden_cape',name:'PixelGarden',folder:'textures/pixelgarden',count:32,ms:100},
-{id:'water_light_cape',name:'Water Light Cape',folder:'textures/water-light',count:32,ms:100}
-];
+/* Store cosmetics are loaded from the live Alpha Store config; no duplicated asset list. */
 const HOME_URL = 'AlphaClient_Home.html';   // terug naar de homepage (zet beide bestanden in dezelfde map)
 let sb = null, userId = null;
 
 function dbErr(e) { const x = new Error((e && e.message) || 'Something went wrong.'); x.code = e && (e.code === '42501' || /row-level security|not allowed|permission/i.test(e.message || '')) ? 'not_granted' : (e && e.code); return x; }
 let localDb = null;
 async function fetchAsset(path) {
-  if (String(path).startsWith('cosmetics:')) {
-    const objectPath = String(path).slice('cosmetics:'.length);
-    const url = COSMETIC_PUBLIC_BASE + objectPath.split('/').map(encodeURIComponent).join('/');
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('Cosmetics image unavailable: ' + objectPath);
+  if (/^(https?:|data:)/i.test(String(path))) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error('Cosmetics image unavailable.');
     return await response.blob();
   }
   if (localDb) { const b = await idbTx('blobs', 'readonly', st => st.get(path)); if (!b) throw new Error('image missing'); return b; }
@@ -1644,11 +1621,59 @@ function rowToDoc(r, u) {
   return { name: r.name, collection: r.collection || '', rank: r.rank, status: r.status, tags: r.tags || [], notes: r.notes || '',
     fav: !!fav, owned: !!owned, assetId: r.asset_path, w: r.w, h: r.h, added: r.added };
 }
-function cosmeticCapeDocs() {
-  return COSMETIC_CAPES.map(item => {
-    const frames = item.folder ? Array.from({length:item.count}, (_,i) => 'cosmetics:' + item.folder + '/' + (item.prefix || 'frame_') + String(i).padStart(2,'0') + '.png') : null;
-    return {id:'cosmetic:' + item.id,name:item.name,collection:'Cosmetics',rank:'Everyone',status:'Approved',tags:['cosmetics',...(frames?['animated']:[])],notes:'Existing AlphaClient Store cosmetic. Read-only source from Supabase Storage.',fav:false,owned:false,assetId:frames?frames[0]:'cosmetics:'+item.asset,frames,ms:item.ms||100,w:1024,h:512,added:null,readOnly:true,source:'cosmetics'};
-  });
+function storeCapeImage(colors) {
+  if (!Array.isArray(colors) || colors.length < 3) return null;
+  const [top,bottom,trim] = colors;
+  if (![top,bottom,trim].every(v => /^#[0-9a-f]{6}$/i.test(String(v)))) return null;
+  const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  for (let y=0;y<32;y++) {
+    const k=y/31, mix=(i)=>Math.round(parseInt(top.slice(i,i+2),16)*(1-k)+parseInt(bottom.slice(i,i+2),16)*k);
+    ctx.fillStyle='rgb('+mix(1)+','+mix(3)+','+mix(5)+')'; ctx.fillRect(0,y,64,1);
+  }
+  ctx.fillStyle=trim;
+  for (const X of [1,12]) {
+    ctx.fillRect(X,1,10,1); ctx.fillRect(X,16,10,1); ctx.fillRect(X,1,1,16); ctx.fillRect(X+9,1,1,16);
+    [[4,5],[5,5],[3,6],[6,6],[2,7],[7,7],[3,8],[6,8],[4,9],[5,9],[4,7],[5,7],[4,8],[5,8]].forEach(([i,j])=>ctx.fillRect(X+i,1+j,1,1));
+  }
+  for(let i=22;i<46;i+=3)ctx.fillRect(i,20,2,1);
+  return canvas.toDataURL('image/png');
+}
+function cosmeticCapeDocs(items) {
+  return (Array.isArray(items) ? items : []).filter(item => {
+    if (!item || item.cat !== 'capes' || item.hidden) return false;
+    if (item.from && Date.now() < new Date(item.from).getTime()) return false;
+    if (item.until && Date.now() >= new Date(item.until).getTime()) return false;
+    return !!(item.capeImg || (Array.isArray(item.capeFrames) && item.capeFrames.length) || (Array.isArray(item.cape) && item.cape.length >= 3));
+  }).map(item => {
+    const frames = Array.isArray(item.capeFrames) ? item.capeFrames.filter(url => typeof url === 'string' && /^(https?:|data:)/i.test(url)) : [];
+    const image = typeof item.capeImg === 'string' && /^(https?:|data:)/i.test(item.capeImg) ? item.capeImg : null;
+    const generated = !image && !frames.length ? storeCapeImage(item.cape) : null;
+    const fps = Math.max(1, Math.min(30, Number(item.fps) || 8));
+    return {
+      id:'store-cosmetic:' + String(item.id || slug(item.name)),
+      name:String(item.name || 'Untitled cape'),
+      collection:'Cosmetics',
+      rank:'Everyone',
+      status:'Approved',
+      tags:['cosmetics', ...(frames.length > 1 ? ['animated'] : [])],
+      notes:'Live Alpha Store cosmetic. Read-only source; managed in the Store.',
+      fav:false, owned:false,
+      assetId:frames[0] || image || generated,
+      frames:frames.length > 1 ? frames : null,
+      ms:Math.round(1000/fps),
+      w:1024, h:512, added:null,
+      readOnly:true, source:'cosmetics'
+    };
+  }).filter(item => item.assetId);
+}
+async function loadStoreCosmeticCapes() {
+  const host = window.parent && window.parent !== window ? window.parent : window;
+  const tauri = host.__TAURI__ && (host.__TAURI__.core || host.__TAURI__.tauri);
+  if (!tauri || typeof tauri.invoke !== 'function') return [];
+  const result = await tauri.invoke('get_store_state');
+  const items = result && result.config && result.config.items;
+  return cosmeticCapeDocs(items);
 }
 function patchToRow(p) {
   const m = { name: 'name', collection: 'collection', rank: 'rank', status: 'status', tags: 'tags', notes: 'notes', assetId: 'asset_path', w: 'w', h: 'h', added: 'added' };
@@ -2031,11 +2056,14 @@ async function boot() {
   } catch (e) { console.error('Cape Vault backend:', e); }
   state.dbChecked = true;
   if (!state.db) { state.loaded = true; render(); return; }
+  let storeCosmetics = [];
+  try { storeCosmetics = await loadStoreCosmeticCapes(); }
+  catch (e) { console.error('Alpha Store cosmetics:', e); }
   const timer = setTimeout(() => { if (!state.loaded) { state.loadErr = true; state.loaded = true; schedule(); } }, 10000);
   state.db.collection('capes').onSnapshot(snap => {
     clearTimeout(timer);
     const vaultCapes = snap.docs.map(d => { const v = d.data() || {}; return Object.assign({}, v, {rank: v.rank === 'Everyone' ? 'member' : (v.rank === 'Staff' ? 'Unassigned' : v.rank), id: d.id, name: String(v.name || 'Untitled'), tags: Array.isArray(v.tags) ? v.tags : []}); });
-    state.capes = [...vaultCapes, ...cosmeticCapeDocs()];
+    state.capes = [...vaultCapes, ...storeCosmetics];
     if (!snap.metadata.fromCache) state.loadErr = false;
     if (!state.restored) { state.restored = true; restoreFilters(); }
     state.loaded = true; schedule();
