@@ -427,6 +427,29 @@ function admin(){
  $("main").innerHTML=`<div class="ahead"><button class="btn ghost" data-a="back">Back to store</button><h2>Manage store</h2><button class="btn" data-a="publish" ${unsaved?"":"disabled"}>${unsaved?"Publish changes":"Everything published"}</button></div>${xTabsHtml(tabs)}`+body;const _nt=document.querySelector(".atabs");if(_nt)_nt.scrollLeft=_sx;[...document.querySelectorAll(".atabs")].forEach((e,i)=>{if(i>0&&_sxs[i]!=null)e.scrollLeft=_sxs[i]});$("main").scrollTop=_sy;if(aTab==="emotes"&&ED)emoteView()}
 const fv=k=>$("f").querySelector(`[name=${k}]`).value,picked=()=>[...$("f").querySelectorAll(".ck input:checked")].map(x=>x.value);
 function addAlphaCosmetics(){
+ const storageBase="https://lescvpixttmmbnaluidd.supabase.co/storage/v1/object/public/cosmetics/";
+ const assetUrl=path=>storageBase+path.split("/").map(encodeURIComponent).join("/");
+ const frameUrls=(folder,count,prefix="frame_")=>Array.from({length:count},(_,index)=>assetUrl(folder+"/"+prefix+String(index).padStart(2,"0")+".png"));
+ const capeAssets={
+  aurora_cape:{capeImg:assetUrl("textures/aurora-cape-hd-1024x512.png"),frames:1},
+  animated_aurora_cape:{capeFrames:frameUrls("textures/aurora-animated-capes/frames",24,"aurora_cape_"),frames:24,fps:10},
+  ember_cape:{capeImg:assetUrl("textures/ember-cape.png"),frames:1},
+  cyberhex_cape:{capeImg:assetUrl("textures/cyberhex.png"),frames:1},
+  ice_crystal_cape:{capeImg:assetUrl("textures/ice-crystal.png"),frames:1},
+  inferno_cape:{capeImg:assetUrl("textures/inferno.png"),frames:1},
+  matrix_glitch_cape:{capeImg:assetUrl("textures/matrix-glitch.png"),frames:1},
+  royal_gold_cape:{capeImg:assetUrl("textures/royal-gold.png"),frames:1},
+  sakura_night_cape:{capeImg:assetUrl("textures/sakura-night.png"),frames:1},
+  solar_eclipse_cape:{capeImg:assetUrl("textures/solar-eclipse.png"),frames:1},
+  synthwave_cape:{capeImg:assetUrl("textures/synthwave.png"),frames:1},
+  cosmic_nebula_cape:{capeImg:assetUrl("textures/cosmic-nebula.png"),frames:1},
+  deep_ocean_cape:{capeImg:assetUrl("textures/deep-ocean.png"),frames:1},
+  starfield_cape:{capeFrames:frameUrls("textures/infinite_capes_pack/starfield",32),frames:32,fps:10},
+  sakura_cape:{capeFrames:frameUrls("textures/infinite_capes_pack/sakura",32),frames:32,fps:10},
+  aurora_infinite_cape:{capeFrames:frameUrls("textures/infinite_capes_pack/aurora",32),frames:32,fps:10},
+  pixelgarden_cape:{capeFrames:frameUrls("textures/pixelgarden",32),frames:32,fps:10},
+  water_light_cape:{capeFrames:frameUrls("textures/water-light",32),frames:32,fps:10}
+ };
  const entries=[
   ["aurora_cape","Aurora Cape","A flowing aurora-themed cape.","rare",900,["#3a8bba","#14244f","#8de6ff"]],
   ["animated_aurora_cape","Animated Aurora","A looping animated version of the Aurora Cape.","epic",1500,["#3a8bba","#14244f","#8de6ff"]],
@@ -448,15 +471,30 @@ function addAlphaCosmetics(){
   ["water_light_cape","Water Light Cape","A looping water-light-themed cape.","epic",1500,["#146a8b","#071e37","#8beaff"]],
   ["emote_wave","Wave","A short waving animation.","common",300,null,"Wave"]
  ];
- let added=0,skipped=0;
+ let added=0,updated=0,skipped=0;
  entries.forEach(([id,name,desc,rar,price,cape,anim])=>{
-  if(byId(id)){skipped++;return}
-  const i={id,cat:anim?"emotes":"capes",name,rar,price,desc,hidden:false,isnew:true,until:null,stock:null};
-  if(cape){i.cape=cape;i.fps=10}else i.anim=anim;
-  texFor(i);I.push(i);added++;
+  let i=byId(id);
+  if(!i){
+   i={id,cat:anim?"emotes":"capes",name,rar,price,desc,hidden:false,isnew:true,until:null,stock:null};
+   I.push(i);added++;
+  }else skipped++;
+  if(cape){
+   if(!i.cape)i.cape=cape;
+   i.fps=i.fps||10;
+   const asset=capeAssets[id];
+   if(asset){
+    const hasRemoteImage=typeof i.capeImg==="string"&&/^https?:\\/\\//i.test(i.capeImg);
+    const hasRemoteFrames=Array.isArray(i.capeFrames)&&i.capeFrames.length>0&&i.capeFrames.every(url=>typeof url==="string"&&/^https?:\\/\\//i.test(url));
+    if(!hasRemoteImage&&!hasRemoteFrames){
+     delete i.capeImg;delete i.capeFrames;delete i.frameImgs;delete i.sheet;
+     Object.assign(i,asset);updated++;
+    }
+   }
+  }else if(!i.anim)i.anim=anim;
+  texFor(i);
  });
- if(added){unsaved=true;toast("Added "+added+" AlphaClient cosmetics. Edit prices and publish when ready.");}
- else toast("All AlphaClient cosmetics are already in the Store. "+skipped+" matching items skipped.");
+ if(added||updated){unsaved=true;toast("Added "+added+" cosmetics and connected "+updated+" existing cape images from Supabase Storage. Publish changes to save.");}
+ else toast("All AlphaClient cosmetics are already in the Store and have Storage image links. "+skipped+" existing items checked.");
  admin();
 }
 function saveItem(){if(!$("f").querySelector("[name=badgeimg]").files[0])pendingBadge=null;const name=fv("name").trim();if(!name){toast("Give the item a name.");return}
