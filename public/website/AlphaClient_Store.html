@@ -483,8 +483,8 @@ function addAlphaCosmetics(){
    i.fps=i.fps||10;
    const asset=capeAssets[id];
    if(asset){
-    const hasRemoteImage=typeof i.capeImg==="string"&&/^https?:\\/\\//i.test(i.capeImg);
-    const hasRemoteFrames=Array.isArray(i.capeFrames)&&i.capeFrames.length>0&&i.capeFrames.every(url=>typeof url==="string"&&/^https?:\\/\\//i.test(url));
+    const hasRemoteImage=typeof i.capeImg==="string"&&/^https?:\/\//i.test(i.capeImg);
+    const hasRemoteFrames=Array.isArray(i.capeFrames)&&i.capeFrames.length>0&&i.capeFrames.every(url=>typeof url==="string"&&/^https?:\/\//i.test(url));
     if(!hasRemoteImage&&!hasRemoteFrames){
      delete i.capeImg;delete i.capeFrames;delete i.frameImgs;delete i.sheet;
      Object.assign(i,asset);updated++;
