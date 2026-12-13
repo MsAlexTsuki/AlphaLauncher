@@ -3458,6 +3458,131 @@ else{var a=f.getBoundingClientRect(),dir=e.key==="ArrowDown"?1:-1,best=Infinity;
 if(next){e.preventDefault();next.focus({preventScroll:true});next.scrollIntoView({block:"nearest"})}
 });
 })()</script>
+<style id="ux-batch5">
+.u5sec{margin-bottom:8px}.u5tag{display:inline-block;margin-left:8px;font-size:.75rem;font-weight:700;color:#14162b;background:var(--coin);border-radius:999px;padding:2px 9px;vertical-align:middle}
+.u5left{display:block;text-align:center;color:var(--coin);font-size:.8rem;font-weight:600;margin:-28px 0 28px}
+.u5deal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:color-mix(in srgb,var(--coin) 12%,var(--bg2));border:1px solid color-mix(in srgb,var(--coin) 45%,transparent);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.u5deal b{margin-right:auto}
+.card.u5t{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);transition:transform .08s linear}
+.card .art{position:relative}.card.u5t .art::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),#ffffff40,transparent 55%)}
+#u5after{font-size:.85rem;color:var(--muted);margin:-4px 0 0}#u5after b{color:var(--text);font-variant-numeric:tabular-nums}
+#u5sim{margin-top:2px}#u5sim h4{margin:0 0 8px;font-size:.85rem;color:var(--muted);font-weight:600}
+#u5sim .u5r{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#u5sim button{border-radius:10px;padding:0;overflow:hidden;background:var(--bg);border:1px solid var(--line);text-align:left;color:inherit}
+#u5sim button:hover{border-color:var(--acc)}
+#u5sim i.sw2{display:block;height:34px}
+#u5sim span{display:block;padding:5px 7px;font-size:.72rem;line-height:1.25}#u5sim span b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.u5acts{display:flex;gap:8px;flex-wrap:wrap}
+#u5fab{position:fixed;left:20px;bottom:20px;z-index:9;display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);font-weight:700;border-radius:999px;padding:12px 18px;box-shadow:0 8px 24px #0007}
+#u5fab:hover{border-color:var(--acc)}#u5fab[hidden]{display:none}#u5fab em{font-style:normal;background:var(--acc);color:#fff;border-radius:999px;min-width:22px;padding:0 7px;text-align:center;font-size:.85rem}
+.cartbox{width:min(480px,100%);max-height:92vh;overflow:auto}
+.u5row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.u5row:first-child{border-top:0}
+.u5row .sw{width:34px;height:34px;border-radius:8px;flex:none}.u5row div{flex:1;min-width:0}.u5row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u5row small{color:var(--muted)}.u5row button{color:var(--muted);font-size:1.1rem;padding:4px 8px}.u5row button:hover{color:#ff8a8a}
+.u5tot{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:10px;font-variant-numeric:tabular-nums}
+.u5tot div{display:flex;justify-content:space-between;color:var(--muted)}.u5tot div.t{color:var(--text);font-weight:700;font-size:1.05rem}
+#u5lvl{display:flex;flex-direction:column;gap:3px;min-width:74px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:.8rem;font-weight:700;flex:none;cursor:pointer}
+#u5lvl:hover{border-color:var(--acc)}#u5lvl .meter{height:4px;margin:0}
+.u5lv{display:flex;align-items:center;gap:16px}.u5lv .big{font-size:2rem;font-weight:800;color:var(--acc);min-width:64px}.u5lv div{flex:1}
+@media (max-width:760px){#u5lvl{display:none}#u5sim .u5r{grid-template-columns:repeat(2,minmax(0,1fr))}#u5fab{bottom:76px}}
+@media (prefers-reduced-motion:reduce){.card.u5t{transform:translateY(-3px)}.card.u5t .art::after{display:none}}
+</style>
+<div class="modal" id="u5cm" role="dialog" aria-modal="true" aria-labelledby="u5ct"><div class="cbox cartbox"><h3 id="u5ct">Your cart</h3><div id="u5cl"></div><div class="acts"><button class="btn dark" id="u5cx">Close</button><button class="btn" id="u5cb">Buy all</button></div></div></div>
+<script id="ux-batch5-js">
+/* UX batch 5: shopping cart (buy several at once), balance after purchase, similar items in the popup,
+   ending-soon row, wishlist on sale, card tilt + shine, player level. Additive: wraps draw/open/fillBuy, changes no data. */
+(function(){
+const M=$("main"),calm=()=>matchMedia("(prefers-reduced-motion:reduce)").matches||document.body.classList.contains("rm");
+const sold=i=>{try{return !!soldOut(i)}catch(e){return false}};
+const shut5=()=>{try{return xMaintOn()&&!S.admin}catch(e){return false}};
+const buyable=i=>!!i&&vis(i)&&!S.owned.has(i.id)&&!sold(i);
+const RO=()=>Object.keys(RN);
+const wish=()=>typeof PW!=="undefined"?PW:[];
+
+/* ---------- cart ---------- */
+let CART=pLoad("alphaclient_cart",[]),armed=false;if(!Array.isArray(CART))CART=[];
+const saveCart=()=>pSave("alphaclient_cart",CART);
+const cartItems=()=>CART.map(byId).filter(buyable);
+const fab=document.createElement("button");fab.id="u5fab";fab.type="button";fab.hidden=true;document.body.appendChild(fab);
+const cm=$("u5cm"),cl=$("u5cl"),cb=$("u5cb");
+function cartTotal(L){return L.reduce((a,i)=>a+eff(i),0)}
+function paintFab(){const L=cartItems();fab.hidden=!L.length||shut5()||tab==="admin";fab.innerHTML='<span aria-hidden="true">🛒</span> Cart <em>'+L.length+'</em>';fab.setAttribute("aria-label","Open cart, "+L.length+" items")}
+function renderCart(){armed=false;const L=cartItems();CART=L.map(i=>i.id);saveCart();paintFab();
+ if(!L.length){cl.innerHTML='<p class="empty" style="margin:8px 0">Your cart is empty. Open an item and choose “Add to cart”.</p>';cb.disabled=true;cb.textContent="Buy all";return}
+ const tot=cartTotal(L),full=L.reduce((a,i)=>a+i.price,0),after=S.bal-tot;
+ cl.innerHTML=L.map(i=>`<div class="u5row"><span class="sw" style="background:var(--${i.rar})"></span><div><b>${esc(i.name)}</b><small>${RN[i.rar]}</small></div>${priceHtml(i)}<button type="button" data-u5rm="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">✕</button></div>`).join("")
+  +`<div class="u5tot">${full>tot?`<div><span>You save</span><span>${n(full-tot)}</span></div>`:""}<div class="t"><span>Total</span><span><i class="c"></i> ${n(tot)}</span></div><div><span>Balance after</span><span>${after>=0?n(after):"Not enough coins"}</span></div></div>`;
+ cb.disabled=after<0;cb.textContent=after<0?n(-after)+" more needed":"Buy all ("+L.length+")"}
+function openCart(){renderCart();cm.classList.add("show");cb.focus()}
+function closeCart(){cm.classList.remove("show")}
+fab.onclick=openCart;$("u5cx").onclick=closeCart;cm.onclick=e=>{if(e.target===cm)closeCart()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cm.classList.contains("show")){closeCart();e.stopImmediatePropagation()}},true);
+cl.addEventListener("click",e=>{const r=e.target.closest("[data-u5rm]");if(!r)return;CART=CART.filter(x=>x!==r.dataset.u5rm);renderCart();if(cur)cartBtn()});
+cb.onclick=async()=>{const L=cartItems();if(!L.length)return;const tot=cartTotal(L);
+ if(!armed){armed=true;cb.textContent="Confirm: "+n(tot)+" coins";return}
+ armed=false;cb.disabled=true;let ok=0;
+ for(const i of L){if(!buyable(i)||S.bal<eff(i))continue;
+  try{if(await buy([i.id],eff(i),i.name)){ok++;CART=CART.filter(x=>x!==i.id)}else break}catch(e){toast("No connection to the launcher.");break}}
+ saveCart();renderCart();if(ok)toast(ok+(ok>1?" items":" item")+" bought");
+ if(!cartItems().length)closeCart();draw();if(cur){fillBuy()}};
+
+/* ---------- popup extras: cart button, share, balance after, similar items ---------- */
+const bar=document.createElement("div");bar.className="u5acts";
+bar.innerHTML='<button type="button" class="btn ghost" id="u5cart"></button>';
+$("mb").insertAdjacentHTML("afterend",'<p id="u5after" hidden></p>');
+const anchor=$("pwish")||$("mbuy");anchor.insertAdjacentElement("afterend",bar);
+$("mp").insertAdjacentHTML("afterend",'<div id="u5sim" hidden></div>');
+function cartBtn(){const b=$("u5cart");if(!cur)return;const ok=buyable(cur),inC=CART.includes(cur.id);b.hidden=!ok;b.textContent=inC?"✓ In cart · remove":"🛒 Add to cart";b.setAttribute("aria-pressed",String(inC))}
+$("u5cart").onclick=()=>{if(!cur)return;const id=cur.id;CART=CART.includes(id)?CART.filter(x=>x!==id):[...CART,id];saveCart();cartBtn();paintFab();toast(CART.includes(id)?"Added to cart":"Removed from cart")};
+function after(){const p=$("u5after");if(!cur||S.owned.has(cur.id)||sold(cur)){p.hidden=true;return}
+ const a=S.bal-eff(cur);p.hidden=false;p.innerHTML=a>=0?`Balance after buying: <b>${n(a)}</b> coins`:`You need <b>${n(-a)}</b> more coins`}
+function similar(){const w=$("u5sim");if(!cur){w.hidden=true;return}
+ const o=RO(),ri=x=>Math.max(0,o.indexOf(x.rar));
+ const L=I.filter(x=>x.id!==cur.id&&x.cat===cur.cat&&buyable(x)).sort((a,b)=>(Math.abs(ri(a)-ri(cur))*1e4+Math.abs(eff(a)-eff(cur)))-(Math.abs(ri(b)-ri(cur))*1e4+Math.abs(eff(b)-eff(cur)))).slice(0,4);
+ if(!L.length){w.hidden=true;return}w.hidden=false;
+ w.innerHTML=`<h4>You may also like</h4><div class="u5r">${L.map(x=>`<button type="button" data-u5sim="${esc(x.id)}"><i class="sw2" style="background:var(--${x.rar})"></i><span><b>${esc(x.name)}</b>${n(eff(x))} coins</span></button>`).join("")}</div>`}
+
+$("u5sim").addEventListener("click",e=>{const b=e.target.closest("[data-u5sim]");if(b){const i=byId(b.dataset.u5sim);if(i)open(i)}});
+const _f=fillBuy;fillBuy=function(){_f.apply(this,arguments);try{cartBtn();after()}catch(e){}};
+const _o=open;open=function(i){_o.apply(this,arguments);try{similar();const b=$("modal").querySelector(".box");if(b)b.scrollTop=0}catch(e){}};
+
+/* ---------- shop home: ending soon + wishlist on sale ---------- */
+function home(){["u5end","u5wish"].forEach(id=>{const o=$(id);if(o)o.remove()});
+ if(tab!=="shop"||$("q").value.trim()||shut5())return;
+ const soon=I.filter(i=>i.until&&buyable(i)&&new Date(i.until)-Date.now()<72*36e5).sort((a,b)=>new Date(a.until)-new Date(b.until)).slice(0,6);
+ const deals=I.filter(i=>wish().includes(i.id)&&buyable(i)&&eff(i)<i.price).slice(0,6);
+ let h="";
+ if(deals.length)h+=`<div id="u5wish" class="u5sec"><div class="sec"><h2>Your wishlist is on sale</h2><span>${deals.length} ${deals.length>1?"items":"item"} cheaper right now</span></div>${grid(deals)}</div>`;
+ if(soon.length)h+=`<div id="u5end" class="u5sec"><div class="sec"><h2>Ending soon<span class="u5tag">Limited time</span></h2><span>Gone within 3 days</span></div>${grid(soon)}</div>`;
+ if(!h)return;const a=$("preach")||$("precent");a?a.insertAdjacentHTML("beforebegin",h):M.insertAdjacentHTML("beforeend",h);
+ if(deals.length){try{if(!sessionStorage.getItem("u5deal")){sessionStorage.setItem("u5deal","1");toast("💸 "+deals.length+(deals.length>1?" wishlist items are":" wishlist item is")+" on sale")}}catch(e){}}}
+
+/* ---------- player level ---------- */
+const lv=document.createElement("div");lv.id="u5lvl";lv.setAttribute("role","button");lv.tabIndex=0;document.querySelector("header").appendChild(lv);
+function lvl(){const spent=PUR.filter(p=>p.player===S.user&&!p.refunded).reduce((a,p)=>a+(+p.price||0),0),own=I.filter(i=>S.owned.has(i.id)).length;
+ const xp=Math.floor(spent/20)+own*20,L=Math.floor(Math.sqrt(xp/60))+1,lo=60*(L-1)*(L-1),hi=60*L*L;
+ return{xp,L,lo,hi,pc:Math.round((xp-lo)/(hi-lo)*100)}}
+function paintLvl(){let v;try{v=lvl()}catch(e){return}
+ lv.innerHTML=`<span>Lv ${v.L}</span><div class="meter"><i style="width:${v.pc}%"></i></div>`;lv.title=n(v.hi-v.xp)+" XP to level "+(v.L+1);lv.setAttribute("aria-label","Level "+v.L+", "+n(v.hi-v.xp)+" XP to next level");
+ const had=pLoad("alphaclient_u5lvl",0);if(had&&v.L>had)toast("⭐ Level up! You are now level "+v.L);if(v.L!==had)pSave("alphaclient_u5lvl",v.L);return v}
+lv.onclick=()=>{const v=lvl();toast("Level "+v.L+" · "+n(v.hi-v.xp)+" XP to level "+(v.L+1)+" (buy items to earn XP)")};
+lv.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();lv.click()}};
+function lvPanel(){if(tab!=="mine"||$("q").value.trim()||shut5())return;let v;try{v=lvl()}catch(e){return}
+ M.insertAdjacentHTML("beforeend",`<div class="uxp"><div class="sec"><h2>Alpha Level</h2><span>${n(v.xp)} XP</span></div><div class="panel"><div class="u5lv"><span class="big">${v.L}</span><div><b>${n(v.hi-v.xp)} XP to level ${v.L+1}</b><div class="meter" style="margin-top:6px"><i style="width:${v.pc}%"></i></div><small class="pnote" style="margin:0">Earn XP for every item you own and every coin you spend.</small></div></div></div></div>`)}
+
+/* ---------- card tilt and shine ---------- */
+let tc=null;const off=()=>{if(tc){tc.classList.remove("u5t");tc.style.removeProperty("--rx");tc.style.removeProperty("--ry");tc=null}};
+if(matchMedia("(hover:hover) and (pointer:fine)").matches){
+ M.addEventListener("pointermove",e=>{if(calm()){off();return}const c=e.target.closest&&e.target.closest(".card[data-id]");if(!c){off();return}
+  if(c!==tc){off();tc=c;c.classList.add("u5t")}const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  c.style.setProperty("--ry",((x-.5)*10).toFixed(1)+"deg");c.style.setProperty("--rx",((.5-y)*10).toFixed(1)+"deg");c.style.setProperty("--mx",(x*100).toFixed(0)+"%");c.style.setProperty("--my",(y*100).toFixed(0)+"%")});
+ M.addEventListener("pointerleave",off)}
+
+/* ---------- draw hook ---------- */
+const _d=draw;draw=function(){off();_d.apply(this,arguments);try{home();lvPanel();paintFab();paintLvl()}catch(e){console.error(e)}};
+paintLvl();paintFab();
+})();
+</script>
 <script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
 </body>
 </html>
