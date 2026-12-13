@@ -354,6 +354,7 @@ html.calm *,html.calm *::before,html.calm *::after{transition:none!important;ani
 <section class="adm" id="admin" hidden></section>
 <section class="adm" id="statusPage" hidden></section>
 <section class="adm" id="settingsPage" hidden></section>
+<section class="adm" id="communityIdeasPage" hidden></section>
 <section id="makerPage" hidden></section>
 <footer class="sitefoot" id="sitefoot" hidden></footer>
 
@@ -383,7 +384,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 /* ---------- state ---------- */
 const state = {
-  capes: [], loaded: false, db: null, assets: null, dl: null, canWrite: null,
+  capes: [], loaded: false, db: null, assets: null, communityIdeas: null, communityIdeaRows: [], communityIdeaUrls: new Map(), communityIdeasLoaded: false, communityIdeasLoading: false, communityIdeasError: null, dl: null, canWrite: null,
   q: '', coll: 'all', rank: 'all', status: 'all', tag: null, favOnly: false, ownedOnly: false, admin: false, sel: new Set(), aq: '', armed: null, sub: null, maker: false, stSel: 'all', stq: '', stSort: 'new',
   sort: 'new', view: 'cape', size: 'm', openId: null, tab: 'rot', uvLines: true, uvCrop: true, loadErr: false
 };
@@ -582,13 +583,14 @@ function render() {
   $('#adminBtn').hidden = !(state.db && state.canWrite !== false) || (!CFG.adminBtn && !state.admin && location.hash !== '#admin');
   const onStatus = !!state.admin && state.sub === 'status';
   const onSettings = !!state.admin && state.sub === 'settings';
+  const onIdeas = !!state.admin && state.sub === 'ideas';
   const onMaker = !!state.maker && !state.admin;
   { const an = $('#annc'), on = !!(CFG.annOn && CFG.annText && !state.admin && !onMaker); an.hidden = !on; if (on) { an.className = 'annc ' + CFG.annTone; an.textContent = CFG.annText; } }
   $('#backBtn').hidden = !onMaker; $('#makerPage').hidden = !onMaker;
   $('.search').hidden = !!state.admin || onMaker || !CFG.showSearch;
-  $('#ideaBtn').hidden = !(state.db && state.assets && !state.admin && CFG.ideasOn);
-  $('#adminBtn').textContent = (onStatus || onSettings) ? '← Admin' : (state.admin ? '← Vault' : 'Admin');
-  $('.app').hidden = !!state.admin || onMaker; $('#admin').hidden = !state.admin || onStatus || onSettings; $('#statusPage').hidden = !onStatus; $('#settingsPage').hidden = !onSettings;
+  $('#ideaBtn').hidden = !(state.db && state.assets && state.communityIdeas && !state.admin && CFG.ideasOn);
+  $('#adminBtn').textContent = (onStatus || onSettings || onIdeas) ? '← Admin' : (state.admin ? '← Vault' : 'Admin');
+  $('.app').hidden = !!state.admin || onMaker; $('#admin').hidden = !state.admin || onStatus || onSettings || onIdeas; $('#statusPage').hidden = !onStatus; $('#settingsPage').hidden = !onSettings; $('#communityIdeasPage').hidden = !onIdeas;
   const maintOn = !!CFG.maint && !state.admin;
   $('#maint').hidden = !maintOn;
   if (maintOn) {
@@ -596,7 +598,7 @@ function render() {
     $('#maint').replaceChildren(h('h2', {text: CFG.maintTitle || 'Back soon'}), h('p', {text: CFG.maintMsg || ''}));
     return;
   }
-  if (state.admin) { if (onStatus) renderStatusPage(); else if (onSettings) renderSettings(); else renderAdmin(); if (state.openId) updateDetail(false); return; }
+  if (state.admin) { if (onStatus) renderStatusPage(); else if (onSettings) renderSettings(); else if (onIdeas) { if (!state.communityIdeasLoaded && !state.communityIdeasLoading) loadCommunityIdeas(); renderCommunityIdeas(); } else renderAdmin(); if (state.openId) updateDetail(false); return; }
   if (onMaker) { showMaker(); return; }
   renderSide(); renderStats(); renderResults();
   if (CFG.remember && state.loaded) store('flt', JSON.stringify({q: state.q, coll: state.coll, rank: state.rank, status: state.status, tag: state.tag, favOnly: state.favOnly, ownedOnly: state.ownedOnly}));
@@ -942,13 +944,13 @@ async function submitIdea() {
   if (by.length < 2) { byI.classList.add('bad'); byI.focus(); toast('Fill in your Alpha account name first. Ideas without a name are not accepted.'); return; }
   if (CFG.ideasDesc && desc.length < 10) { toast('Please describe your idea first (at least 10 characters).'); $('#i-desc').focus(); return; }
   btn.disabled = true; btn.textContent = 'Sending…';
-  const notes = ['Idea by ' + by, desc].filter(Boolean).join('\n\n');
   try {
-    let res, frames = [];
-    if (q.blobs && q.blobs.length > 1) { for (const b of q.blobs) frames.push((await state.assets.upload(b, {type: 'image/png'})).id); res = {id: frames[0]}; }
-    else res = await state.assets.upload(q.file, {type: 'image/png'});
-    const id = slug(q.name) + '-' + Math.random().toString(36).slice(2, 6);
-    await state.db.collection('capes').doc(id).set({name: clean(q.name) || 'Untitled idea', collection: '', rank: 'Unassigned', status: STATUSES.includes(CFG.ideaStatus) ? CFG.ideaStatus : IDEA, tags: [], notes, fav: false, owned: false, assetId: res.id, w: q.w, h: q.h, added: new Date().toISOString(), ...(frames.length > 1 ? {frames, ms: q.ms} : {})});
+    if (!state.communityIdeas) throw Object.assign(new Error('Sign in with your Alpha account in the Launcher to submit a community idea.'), {code: 'not_granted'});
+    const files = q.blobs && q.blobs.length > 1 ? q.blobs : [q.file];
+    await state.communityIdeas.submit({
+      files, name: clean(q.name) || 'Untitled idea', accountName: by, description: desc,
+      width: q.w, height: q.h, frameMs: q.ms || 70
+    });
     closeAdd(); toast('Thanks! Your idea was sent to the Alpha team.');
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Send idea';
@@ -1109,6 +1111,7 @@ function renderAdmin() {
   const noSel = !selIds.length;
   const tools = h('div', {class: 'tools'},
     h('button', {class: 'btn gold sm', onclick: openAdd}, '+ Add capes'),
+    h('button', {class: 'btn sm', title: 'Review community submissions stored separately from official capes', onclick: () => go(true, 'ideas')}, 'Community Ideas →'),
     h('button', {class: 'btn sm', title: 'See which capes are on which status', onclick: () => go(true, 'status')}, 'Statuses →'),
     h('button', {class: 'btn sm', title: 'Admin-only settings, tools and the activity log', onclick: () => go(true, 'settings')}, 'Settings →'),
     state.backup ? h('button', {class: 'btn sm', title: 'Download a backup of all capes', onclick: e => state.backup.save(e.currentTarget)}, 'Backup') : null,
@@ -1147,6 +1150,67 @@ function renderAdmin() {
     h('tbody', {}, rows.length ? rows : [h('tr', {}, h('td', {colspan: 11, style: 'padding:24px;text-align:center;color:var(--muted)', text: state.capes.length ? 'No capes match the filter.' : 'No capes yet — click “+ Add capes”.'}))]));
   root.replaceChildren(h('h2', {text: 'Admin'}), h('p', {class: 'sub2', text: state.capes.length + ' capes · changes save when you leave a field.' + (CFG.maint ? ' · Maintenance mode is ON.' : '')}), tools, collList(), h('div', {class: 'scroll'}, table),
     CFG.rows > 0 && list.length > shown.length ? h('div', {style: 'text-align:center;margin:14px'}, h('button', {class: 'btn sm', onclick: () => { state.aPages = (state.aPages || 1) + 1; schedule(); }}, 'Show more (' + (list.length - shown.length) + ' left)')) : null);
+}
+async function loadCommunityIdeas(force) {
+  if (!state.communityIdeas || state.communityIdeasLoading || (state.communityIdeasLoaded && !force)) return;
+  state.communityIdeasLoading = true; state.communityIdeasError = null;
+  try {
+    state.communityIdeaRows = await state.communityIdeas.list();
+    state.communityIdeasLoaded = true;
+    state.communityIdeaUrls.clear();
+  } catch (e) {
+    state.communityIdeasError = errMsg(e);
+  } finally {
+    state.communityIdeasLoading = false;
+    schedule();
+  }
+}
+function renderCommunityIdeas() {
+  const root = $('#communityIdeasPage');
+  const statuses = ['Pending', 'In review', 'Approved', 'Rejected'];
+  const cards = (state.communityIdeaRows || []).map(row => {
+    const path = row.asset_path;
+    const img = h('img', {alt: row.name || 'Community cape idea', style: 'display:block;width:100%;height:180px;object-fit:contain;background:var(--panel2);border-radius:10px'});
+    const cached = state.communityIdeaUrls.get(path);
+    if (cached) img.src = cached;
+    else if (path) state.communityIdeas.signedUrl(path).then(url => { state.communityIdeaUrls.set(path, url); img.src = url; }).catch(() => { img.alt = 'Image could not be loaded'; });
+    const status = h('select', {}, statuses.map(s => h('option', {value: s, text: s})));
+    status.value = row.status || 'Pending';
+    status.addEventListener('change', async () => {
+      const next = status.value, previous = row.status;
+      status.disabled = true;
+      try {
+        await state.communityIdeas.updateStatus(row.id, next);
+        row.status = next; logAct('Community idea “' + row.name + '” → ' + next); toast('Community idea status updated.');
+      } catch (e) { status.value = previous || 'Pending'; toast(errMsg(e)); }
+      finally { status.disabled = false; }
+    });
+    const remove = armBtn('community-idea-' + row.id, 'Delete idea', async () => {
+      try {
+        await state.communityIdeas.delete(row);
+        state.communityIdeaRows = state.communityIdeaRows.filter(x => x.id !== row.id);
+        state.communityIdeaUrls.delete(path);
+        logAct('Deleted community idea “' + row.name + '”'); toast('Community idea deleted.'); schedule();
+      } catch (e) { toast(errMsg(e)); }
+    }, 'danger');
+    return h('article', {style: 'min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;flex-direction:column;gap:10px'},
+      img,
+      h('div', {}, h('h3', {style: 'margin:0 0 4px', text: row.name || 'Untitled idea'}),
+        h('small', {class: 'lbl', text: 'By ' + (row.account_name || 'Unknown') + ' · ' + fmtDate(row.created_at)})),
+      h('p', {style: 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)', text: row.description || 'No description provided.'}),
+      h('small', {class: 'lbl', text: (Array.isArray(row.frame_paths) && row.frame_paths.length > 1 ? row.frame_paths.length + ' animation frames' : 'Single image') + (row.width && row.height ? ' · ' + row.width + '×' + row.height : '')}),
+      h('div', {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap'}, status, remove));
+  });
+  root.replaceChildren(
+    h('nav', {class: 'crumbs', 'aria-label': 'Breadcrumb'}, h('button', {onclick: () => go(false)}, 'Vault'), h('span', {text: '›'}), h('button', {onclick: () => go(true)}, 'Admin'), h('span', {text: '›'}), h('span', {class: 'here', 'aria-current': 'page', text: 'Community Ideas'})),
+    h('h2', {text: 'Community Ideas'}),
+    h('p', {class: 'sub2', text: 'Community submissions are stored separately from the official cape catalog. Only the Alpha Founder can review, change status, or delete submissions.'}),
+    h('div', {class: 'tools'}, h('b', {text: (state.communityIdeaRows || []).length + ' submissions'}), h('span', {class: 'sp'}), h('button', {class: 'btn sm', onclick: () => loadCommunityIdeas(true), disabled: state.communityIdeasLoading}, state.communityIdeasLoading ? 'Refreshing…' : 'Refresh')),
+    state.communityIdeasLoading ? h('p', {class: 'sub2', text: 'Loading community submissions…'}) : null,
+    state.communityIdeasError ? h('p', {class: 'sub2', text: 'Could not load submissions: ' + state.communityIdeasError}) : null,
+    !state.communityIdeasLoading && !state.communityIdeasError && !cards.length ? h('div', {class: 'empty'}, h('h2', {text: 'No community ideas yet'}), h('p', {text: 'New cape ideas submitted by users will appear here.'})) : null,
+    cards.length ? h('div', {style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px'}, cards) : null
+  );
 }
 /* ---------- admin settings ---------- */
 function armBtn(key, label, fn, cls) {
@@ -1252,7 +1316,7 @@ function renderSettings() {
   const annT = h('textarea', {maxlength: 240, placeholder: 'e.g. New space capes are coming soon!', 'aria-label': 'Announcement text'}); annT.value = CFG.annText;
   annT.addEventListener('change', () => setCfg('annText', clean(annT.value)));
   const gVis = sGroup('Visibility', 'Control what players see in the vault.',
-    sRow('Statuses visible in the vault', 'Capes on a checked status are shown to everyone. Community Ideas are unreviewed, so think twice before showing them.', pubs, true),
+    sRow('Statuses visible in the vault', 'Only official cape entries are affected. Community submissions stay in the separate review catalog.', pubs, true),
     sToggle('annOn', 'Show an announcement banner', 'A message across the top of the vault.'),
     sSelect('annTone', 'Banner style', '', [['info', 'Info'], ['new', 'Highlight'], ['warn', 'Warning']]),
     sRow('Banner text', 'Up to 240 characters.', annT, true),
@@ -1458,7 +1522,7 @@ function navList() { return state.admin ? (state.sub === 'status' ? statusList()
 /* ---------- status page ---------- */
 const ST_DESC = {
   all: 'Every cape in the database, including the hidden ones.',
-  'Community Ideas': 'Ideas sent in by the community. Waiting for the Alpha team.',
+  'Community Ideas': 'Legacy community submissions stored in the old cape catalog. New submissions are in Admin → Community Ideas.',
   'Concept': 'Ideas and drafts.',
   'In review': 'Waiting for the Alpha management team to decide.',
   'Approved': 'Accepted by the Alpha management team.',
@@ -1530,6 +1594,7 @@ function closeSide() { $('#side').classList.remove('open'); $('#scrim').classLis
 const SUPABASE_URL = 'https://lescvpixttmmbnaluidd.supabase.co';
 const SUPABASE_ANON_KEY = 'PLAK_HIER_JE_ANON_KEY';
 const BUCKET = 'capes';
+const COMMUNITY_BUCKET = 'cape-community-ideas';
 const HOME_URL = 'AlphaClient_Home.html';   // terug naar de homepage (zet beide bestanden in dezelfde map)
 let sb = null, userId = null;
 
@@ -1634,7 +1699,54 @@ async function connectBackend() {
     },
     async delete(path) { await sb.storage.from(BUCKET).remove([path]); }
   };
-  return { db, assets, canWrite: !!canWrite };
+  const communityIdeas = {
+    async submit(data) {
+      const id = crypto.randomUUID();
+      const files = Array.isArray(data.files) && data.files.length ? data.files : [data.file];
+      const paths = [];
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const objectPath = userId + '/' + id + '/frame_' + String(i).padStart(3, '0') + '.png';
+          const { error } = await sb.storage.from(COMMUNITY_BUCKET).upload(objectPath, files[i], { contentType: 'image/png', upsert: false });
+          if (error) throw dbErr(error);
+          paths.push(objectPath);
+        }
+        const row = {
+          id, user_id: userId, account_name: data.accountName, name: data.name,
+          description: data.description || '', asset_path: paths[0], frame_paths: paths,
+          width: data.width || null, height: data.height || null, frame_ms: data.frameMs || 70
+        };
+        const { error } = await sb.from('cape_community_ideas').insert(row);
+        if (error) throw dbErr(error);
+        return row;
+      } catch (e) {
+        if (paths.length) await sb.storage.from(COMMUNITY_BUCKET).remove(paths).catch(() => {});
+        throw e;
+      }
+    },
+    async list() {
+      const { data, error } = await sb.from('cape_community_ideas').select('*').order('created_at', { ascending: false });
+      if (error) throw dbErr(error);
+      return data || [];
+    },
+    async signedUrl(path) {
+      const { data, error } = await sb.storage.from(COMMUNITY_BUCKET).createSignedUrl(path, 3600);
+      if (error) throw dbErr(error);
+      return data.signedUrl;
+    },
+    async updateStatus(id, status) {
+      const { error } = await sb.from('cape_community_ideas').update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq('id', id);
+      if (error) throw dbErr(error);
+    },
+    async delete(row) {
+      const paths = Array.isArray(row.frame_paths) && row.frame_paths.length ? row.frame_paths : [row.asset_path];
+      const { error: storageError } = await sb.storage.from(COMMUNITY_BUCKET).remove(paths.filter(Boolean));
+      if (storageError) throw dbErr(storageError);
+      const { error } = await sb.from('cape_community_ideas').delete().eq('id', row.id);
+      if (error) throw dbErr(error);
+    }
+  };
+  return { db, assets, communityIdeas, canWrite: !!canWrite };
 }
 
 /* ---------- lokale modus (IndexedDB), geen login nodig ---------- */
@@ -1878,7 +1990,7 @@ async function boot() {
   initPrefs(); applySite(); wire(); render();
   try {
     const be = await connectBackend();
-    if (be) { state.db = be.db; state.assets = be.assets; state.canWrite = be.canWrite; if (be.tools) wireBackup(be.tools); }
+    if (be) { state.db = be.db; state.assets = be.assets; state.communityIdeas = be.communityIdeas || null; state.canWrite = be.canWrite; if (be.tools) wireBackup(be.tools); }
   } catch (e) { console.error('Cape Vault backend:', e); }
   state.dbChecked = true;
   if (!state.db) { state.loaded = true; render(); return; }
