@@ -464,7 +464,8 @@ async function publishVaultCapeStatuses(){
 async function watchVaultStoreChanges(){
  const sb=await getVaultStoreClient();if(!sb||!sb.channel)return;
  const channel=sb.channel("alpha-store-cape-vault-sync").on("postgres_changes",{event:"*",schema:"public",table:"capes"},()=>{syncVaultStoreItems(!!S.admin,{silent:true}).catch(e=>console.warn("Cape Vault realtime sync failed:",e))}).subscribe();
- window.addEventListener("beforeunload",()=>sb.removeChannel(channel),{once:true});
+ const refreshTimer=setInterval(()=>{syncVaultStoreItems(!!S.admin,{silent:true}).catch(e=>console.warn("Cape Vault asset refresh failed:",e))},45*60*1000);
+ window.addEventListener("beforeunload",()=>{clearInterval(refreshTimer);sb.removeChannel(channel)},{once:true});
 }
 function applyConfig(c){if(c.items){I.length=0;c.items.forEach(i=>{texFor(i);I.push(i)})}if(c.bundle)Object.assign(BUNDLE,c.bundle);if(c.daily)Object.assign(CFG,c.daily);applyTheme();registerCats();applyUI()}
 function form(e){const c=e.cape||["#444466","#111122","#ffc740"];return `<div class="form" id="f">
