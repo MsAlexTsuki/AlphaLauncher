@@ -799,7 +799,7 @@ function buildUV(stage, img0, anim) {
 }
 
 function buildInfo(c) {
-  const info = $('#info'), w = state.canWrite !== false && state.db && state.admin;
+  const info = $('#info'), w = state.canWrite !== false && state.db && state.admin && !c.readOnly;
   const dims = c.w ? c.w + '×' + c.h : '';
   const odd = c.w && (c.w / c.h !== 2);
   const kids = [
@@ -1538,6 +1538,7 @@ function statusList() {
     coll: (a, b) => String(a.collection || '').localeCompare(String(b.collection || '')) || a.name.localeCompare(b.name, undefined, {numeric: true})
   };
   return state.capes.filter(c => {
+    if (c.readOnly) return false;
     if (sel !== 'all' && stOf(c) !== sel) return false;
     if (q) { const hay = [c.name, c.collection, c.rank, ...(c.tags || [])].join(' ').toLowerCase(); if (!q.split(/\s+/).every(w => hay.includes(w))) return false; }
     return true;
@@ -1573,7 +1574,7 @@ function renderStatusPage() {
       stUI.results, collList());
   }
   const sel = state.stSel, counts = new Map();
-  for (const c of state.capes) counts.set(stOf(c), (counts.get(stOf(c)) || 0) + 1);
+  for (const c of state.capes.filter(x => !x.readOnly)) counts.set(stOf(c), (counts.get(stOf(c)) || 0) + 1);
   stUI.cards.replaceChildren(...['all', ...STATUSES].map(k => h('button', {class: 'stc', 'aria-pressed': sel === k ? 'true' : 'false', onclick: () => { state.stSel = k; store('stsel', k); schedule(); }},
     h('span', {class: 'hd'}, k === 'all' ? null : h('span', {class: 'dot s-' + slug(k)}), h('span', {text: k === 'all' ? 'All statuses' : k}), h('b', {class: 'num', text: k === 'all' ? state.capes.length : (counts.get(k) || 0)})),
     h('small', {text: ST_DESC[k]}),
@@ -1596,12 +1597,41 @@ const SUPABASE_URL = 'https://lescvpixttmmbnaluidd.supabase.co';
 const SUPABASE_ANON_KEY = 'PLAK_HIER_JE_ANON_KEY';
 const BUCKET = 'capes';
 const COMMUNITY_BUCKET = 'cape-community-ideas';
+const COSMETIC_BUCKET = 'cosmetics';
+const COSMETIC_PUBLIC_BASE = SUPABASE_URL + '/storage/v1/object/public/' + COSMETIC_BUCKET + '/';
+const COSMETIC_CAPES = [
+{id:'aurora_cape',name:'Aurora Cape',asset:'textures/aurora-cape-hd-1024x512.png'},
+{id:'animated_aurora_cape',name:'Animated Aurora',folder:'textures/aurora-animated-capes/frames',prefix:'aurora_cape_',count:24,ms:100},
+{id:'ember_cape',name:'Ember Cape',asset:'textures/ember-cape.png'},
+{id:'cyberhex_cape',name:'Cyberhex Cape',asset:'textures/cyberhex.png'},
+{id:'ice_crystal_cape',name:'Ice Crystal Cape',asset:'textures/ice-crystal.png'},
+{id:'inferno_cape',name:'Inferno Cape',asset:'textures/inferno.png'},
+{id:'matrix_glitch_cape',name:'Matrix Glitch Cape',asset:'textures/matrix-glitch.png'},
+{id:'royal_gold_cape',name:'Royal Gold Cape',asset:'textures/royal-gold.png'},
+{id:'sakura_night_cape',name:'Sakura Night Cape',asset:'textures/sakura-night.png'},
+{id:'solar_eclipse_cape',name:'Solar Eclipse Cape',asset:'textures/solar-eclipse.png'},
+{id:'synthwave_cape',name:'Synthwave Cape',asset:'textures/synthwave.png'},
+{id:'cosmic_nebula_cape',name:'Cosmic Nebula Cape',asset:'textures/cosmic-nebula.png'},
+{id:'deep_ocean_cape',name:'Deep Ocean Cape',asset:'textures/deep-ocean.png'},
+{id:'starfield_cape',name:'Starfield Cape',folder:'textures/infinite_capes_pack/starfield',count:32,ms:100},
+{id:'sakura_cape',name:'Sakura Cape',folder:'textures/infinite_capes_pack/sakura',count:32,ms:100},
+{id:'aurora_infinite_cape',name:'Aurora Infinite Cape',folder:'textures/infinite_capes_pack/aurora',count:32,ms:100},
+{id:'pixelgarden_cape',name:'PixelGarden',folder:'textures/pixelgarden',count:32,ms:100},
+{id:'water_light_cape',name:'Water Light Cape',folder:'textures/water-light',count:32,ms:100}
+];
 const HOME_URL = 'AlphaClient_Home.html';   // terug naar de homepage (zet beide bestanden in dezelfde map)
 let sb = null, userId = null;
 
 function dbErr(e) { const x = new Error((e && e.message) || 'Something went wrong.'); x.code = e && (e.code === '42501' || /row-level security|not allowed|permission/i.test(e.message || '')) ? 'not_granted' : (e && e.code); return x; }
 let localDb = null;
 async function fetchAsset(path) {
+  if (String(path).startsWith('cosmetics:')) {
+    const objectPath = String(path).slice('cosmetics:'.length);
+    const url = COSMETIC_PUBLIC_BASE + objectPath.split('/').map(encodeURIComponent).join('/');
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Cosmetics image unavailable: ' + objectPath);
+    return await response.blob();
+  }
   if (localDb) { const b = await idbTx('blobs', 'readonly', st => st.get(path)); if (!b) throw new Error('image missing'); return b; }
   const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
   if (error) throw dbErr(error);
@@ -1613,6 +1643,12 @@ function rowToDoc(r, u) {
   const fav = u && u.fav, owned = u && u.owned;
   return { name: r.name, collection: r.collection || '', rank: r.rank, status: r.status, tags: r.tags || [], notes: r.notes || '',
     fav: !!fav, owned: !!owned, assetId: r.asset_path, w: r.w, h: r.h, added: r.added };
+}
+function cosmeticCapeDocs() {
+  return COSMETIC_CAPES.map(item => {
+    const frames = item.folder ? Array.from({length:item.count}, (_,i) => 'cosmetics:' + item.folder + '/' + (item.prefix || 'frame_') + String(i).padStart(2,'0') + '.png') : null;
+    return {id:'cosmetic:' + item.id,name:item.name,collection:'Cosmetics',rank:'Everyone',status:'Approved',tags:['cosmetics',...(frames?['animated']:[])],notes:'Existing AlphaClient Store cosmetic. Read-only source from Supabase Storage.',fav:false,owned:false,assetId:frames?frames[0]:'cosmetics:'+item.asset,frames,ms:item.ms||100,w:1024,h:512,added:null,readOnly:true,source:'cosmetics'};
+  });
 }
 function patchToRow(p) {
   const m = { name: 'name', collection: 'collection', rank: 'rank', status: 'status', tags: 'tags', notes: 'notes', assetId: 'asset_path', w: 'w', h: 'h', added: 'added' };
@@ -1998,7 +2034,8 @@ async function boot() {
   const timer = setTimeout(() => { if (!state.loaded) { state.loadErr = true; state.loaded = true; schedule(); } }, 10000);
   state.db.collection('capes').onSnapshot(snap => {
     clearTimeout(timer);
-    state.capes = snap.docs.map(d => { const v = d.data() || {}; return Object.assign({}, v, {rank: v.rank === 'Everyone' ? 'member' : (v.rank === 'Staff' ? 'Unassigned' : v.rank), id: d.id, name: String(v.name || 'Untitled'), tags: Array.isArray(v.tags) ? v.tags : []}); });
+    const vaultCapes = snap.docs.map(d => { const v = d.data() || {}; return Object.assign({}, v, {rank: v.rank === 'Everyone' ? 'member' : (v.rank === 'Staff' ? 'Unassigned' : v.rank), id: d.id, name: String(v.name || 'Untitled'), tags: Array.isArray(v.tags) ? v.tags : []}); });
+    state.capes = [...vaultCapes, ...cosmeticCapeDocs()];
     if (!snap.metadata.fromCache) state.loadErr = false;
     if (!state.restored) { state.restored = true; restoreFilters(); }
     state.loaded = true; schedule();
