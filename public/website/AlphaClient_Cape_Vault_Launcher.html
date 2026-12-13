@@ -462,12 +462,66 @@ async function connectBackend() {
 }
 async function fetchAsset(path){if(!state.assets||!path)throw new Error('Cape image is not available.');return state.assets.download(path);}
 function initPrefs(){applyCfg();if(CFG.defSort)state.sort=CFG.defSort;if(CFG.defView)state.view=CFG.defView;if(CFG.defSize)state.size=CFG.defSize;}
-function applySite(){
-  const theme=CFG.defTheme==='dark'?'dark':(CFG.defTheme==='light'?'light':'');
-  if(theme)document.documentElement.dataset.theme=theme;else delete document.documentElement.dataset.theme;
-  document.title=CFG.pageTitle||'AlphaClient Cape Vault';
-  document.documentElement.style.setProperty('--gold',CFG.accent==='custom'?CFG.accentCustom:(CFG.accent==='blue'?'#3aa0ff':'#9a6a12'));
-  if(CFG.customCss){let style=document.getElementById('cape-vault-custom-css');if(!style){style=document.createElement('style');style.id='cape-vault-custom-css';document.head.append(style)}style.textContent=CFG.customCss;}
+const BASE_TITLE = document.title;
+const HOME_URL = 'AlphaClient_Home.html';
+const ACC = {blue: ['#5aa2ff', '#8ec2ff', '#1f5fbf', '#3d86e6'], purple: ['#b27cff', '#d2b0ff', '#6b32c4', '#8a54e3'], green: ['#4fd18b', '#8aeab7', '#1d7a4a', '#2fa465'],
+  red: ['#ff6b6b', '#ff9d9d', '#b3261e', '#d4453b'], cyan: ['#3ccfe0', '#8aeaf3', '#0b7f8c', '#16a3b3'], pink: ['#ff7ac0', '#ffaad8', '#b02a74', '#d64b97']};
+const okHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+const hexRgb = x => { const n = parseInt(x.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const mixHex = (a, b, t) => { const p = hexRgb(a), q = hexRgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const lumOf = x => { const [r, g, b] = hexRgb(x).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const onCol = x => lumOf(x) > 0.35 ? '#1b1405' : '#ffffff';
+function accentPal(k) {
+  if (k === 'custom') { const c = okHex(CFG.accentCustom) ? CFG.accentCustom : '#3aa0ff'; return [c, mixHex(c, '#ffffff', 0.3), mixHex(c, '#000000', 0.28), c]; }
+  return ACC[k] || null;
+}
+function accentCss() {
+  const p = accentPal(CFG.accent); if (!p) return '';
+  const [dg, dg2, lg, lg2] = p, rgb = x => hexRgb(x).join(',');
+  const dark = '--gold:' + dg + ';--gold2:' + dg2 + ';--focus:' + dg2 + ';--chip:rgba(' + rgb(dg) + ',.14);--on-gold:' + onCol(dg2) + ';';
+  const light = '--gold:' + lg + ';--gold2:' + lg2 + ';--focus:' + lg2 + ';--chip:rgba(' + rgb(lg) + ',.10);--on-gold:' + onCol(lg2) + ';';
+  return ':root:root:root{' + light + '}@media (prefers-color-scheme:dark){:root:root:root:not([data-theme="light"]){' + dark + '}}:root:root:root[data-theme="dark"]{' + dark + '}\n';
+}
+function headEl(id, tag) {
+  let e = document.getElementById(id);
+  if (!e) { e = document.createElement(tag); e.id = id; document.head.appendChild(e); }
+  return e;
+}
+const safeUrl = u => { u = String(u || '').trim(); return u && !/^\s*(javascript|data|vbscript):/i.test(u) ? u : ''; };
+function applySite() {
+  const R = document.documentElement, B = $('.brand');
+  /* naam, titel, thema */
+  $('b', B).textContent = CFG.siteName || 'CAPE VAULT';
+  const sm = $('small', B); sm.textContent = CFG.siteTag || ''; sm.hidden = !CFG.siteTag;
+  document.title = CFG.pageTitle || BASE_TITLE;
+  const th = store('theme');
+  if (th !== 'dark' && th !== 'light') { if (CFG.defTheme === 'dark' || CFG.defTheme === 'light') R.setAttribute('data-theme', CFG.defTheme); else R.removeAttribute('data-theme'); }
+  R.classList.toggle('calm', !!CFG.calm);
+  /* css: accent, breedte, lettergrootte, eigen css */
+  let css = accentCss();
+  if (CFG.fontSize && CFG.fontSize !== 15) css += 'body{font-size:' + (+CFG.fontSize || 15) + 'px}\n';
+  if (CFG.width !== 1500) { const w = CFG.width > 0 ? CFG.width + 'px' : 'none'; css += '.top-in,.app,.adm,.sitefoot{max-width:' + w + '}\n'; }
+  headEl('siteCss', 'style').textContent = css;
+  headEl('customCss', 'style').textContent = String(CFG.customCss || '').slice(0, 4000);
+  /* wat is zichtbaar */
+  const show = (sel, on) => { const e = $(sel); if (e) e.hidden = !on; };
+  show('#sort', CFG.showSort); show('#viewSeg', CFG.showView); show('#sizeSeg', CFG.showSize); show('#stats', CFG.showStats);
+  show('#themeBtn', CFG.showTheme); show('#makerBtn', CFG.showMaker);
+  for (const [id, on] of [['navOwned', CFG.secOwned], ['navColl', CFG.secColl], ['navRank', CFG.secRank], ['navStatus', CFG.secStatus], ['tagCloud', CFG.secTags]]) {
+    const e = document.getElementById(id); if (!e) continue; e.hidden = !on; if (e.previousElementSibling) e.previousElementSibling.hidden = !on;
+  }
+  /* links */
+  const hb = $('#homeBtn'), home = safeUrl(CFG.homeUrl) || HOME_URL; hb.hidden = !CFG.showHome || !home; if (home) hb.href = home;
+  const db = $('#discordBtn'), dc = /^https?:\/\//i.test(CFG.discordUrl || '') ? CFG.discordUrl.trim() : ''; db.hidden = !dc; if (dc) db.href = dc;
+  /* robots */
+  let m = document.querySelector('meta[name="robots"]');
+  if (CFG.noindex) { if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'robots'); document.head.appendChild(m); } m.setAttribute('content', 'noindex,nofollow'); }
+  else if (m && m.parentNode) m.remove();
+  /* voettekst */
+  const ft = $('#sitefoot'), lines = [];
+  if (CFG.footText) lines.push(CFG.footText);
+  if (CFG.footDisc) lines.push('Not affiliated with Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios.');
+  ft.replaceChildren(...lines.map(t => h('p', {text: t}))); ft.hidden = !lines.length;
 }
 function go(admin,sub){if(admin&&!state.canWrite){toast('Only the Founder can manage the Cape Vault.');return;}state.admin=!!admin;state.sub=admin?(sub||null):null;state.maker=false;if(!admin)history.replaceState(null,'',location.pathname+location.search);render();}
 function showMaker(){
@@ -492,18 +546,230 @@ function renderStatusPage(){
   state.capes.forEach(c=>{const select=h('select',{onchange:()=>saveCape(c.id,{status:select.value})},STATUSES.map(v=>h('option',{value:v,text:v})));
     select.value=STATUSES.includes(c.status)?c.status:'Concept';root.append(h('div',{class:'row'},h('strong',{text:c.name}),select));});
 }
-function renderSettings(){
-  const root=$('#settingsPage'),maintenance=h('input',{type:'checkbox'}),banner=h('input',{value:CFG.annText||'',maxlength:180}),bannerOn=h('input',{type:'checkbox'});
-  maintenance.checked=!!CFG.maint;bannerOn.checked=!!CFG.annOn;
-  maintenance.onchange=()=>{CFG.maint=maintenance.checked;saveCfg();applySite();render()};
-  banner.onchange=()=>{CFG.annText=banner.value;saveCfg();render()};
-  bannerOn.onchange=()=>{CFG.annOn=bannerOn.checked;saveCfg();render()};
-  root.replaceChildren(h('div',{class:'bar'},h('h2',{text:'Cape Vault settings'}),h('button',{class:'btn sm',onclick:()=>go(true)},'← Admin')),
-    h('label',{class:'field'},h('span',{text:'Maintenance mode'}),maintenance),
-    h('label',{class:'field'},h('span',{text:'Announcement banner'}),bannerOn,banner));
+async function bulkPatch(ids, patch, label) {
+  let n = 0;
+  for (const id of ids) {
+    try { await state.db.collection('capes').doc(id).update(patch); n++; }
+    catch (e) { toast(errMsg(e)); }
+  }
+  if (n) logAct(label + ' · ' + n + (n === 1 ? ' cape' : ' capes'));
+  toast(label + ' (' + n + ')'); schedule();
 }
+async function bulkDelete(ids) {
+  let n = 0;
+  for (const id of ids) {
+    const c = state.capes.find(x => x.id === id); if (!c) continue;
+    try { await state.db.collection('capes').doc(id).delete(); await dropAssets(c); n++; }
+    catch (e) { toast(errMsg(e)); }
+  }
+  state.sel.clear(); state.armed = null;
+  if (n) logAct('Deleted ' + n + (n === 1 ? ' cape' : ' capes'));
+  toast(n + ' deleted.'); schedule();
+}
+function armBtn(key, label, fn, cls) {
+  return h('button', {class: 'btn sm ' + (cls || ''), onclick: () => { if (state.armed !== key) { state.armed = key; schedule(); return; } state.armed = null; fn(); }}, state.armed === key ? 'Sure? Click again' : label);
+}
+const sRow = (label, hint, ctl, col) => h('div', {class: 'setrow' + (col ? ' col' : '')}, h('div', {class: 'lb'}, h('b', {text: label}), hint ? h('small', {text: hint}) : null), ctl);
+const sGroup = (title, hint, ...rows) => h('section', {class: 'setgrp'}, h('h3', {text: title}), hint ? h('p', {class: 'gh', text: hint}) : null, ...rows);
+function setCfg(key, val) {
+  CFG[key] = val; saveCfg(); applyCfg(); applySite();
+  logAct('Setting ' + key + ' = ' + (Array.isArray(val) ? val.join(', ') : String(val).slice(0, 60)));
+  schedule();
+}
+function sToggle(key, label, hint) { const i = h('input', {type: 'checkbox', checked: !!CFG[key], 'aria-label': label}); i.addEventListener('change', () => setCfg(key, i.checked)); return sRow(label, hint, i); }
+function sText(key, label, hint, ph, max) {
+  const i = h('input', {type: 'text', maxlength: max || 80, placeholder: ph || '', 'aria-label': label}); i.value = CFG[key] || '';
+  i.addEventListener('change', () => setCfg(key, clean(i.value))); return sRow(label, hint, i);
+}
+function sSelect(key, label, hint, opts) {
+  const e = h('select', {'aria-label': label}, opts.map(([v, l]) => h('option', {value: String(v), text: l}))); e.value = String(CFG[key]);
+  e.addEventListener('change', () => setCfg(key, typeof CFG_DEF[key] === 'number' ? +e.value : e.value)); return sRow(label, hint, e);
+}
+function saveFile(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); }
+function fmtBytes(n) { if (!n) return '0 B'; const u = ['B', 'KB', 'MB', 'GB'], i = Math.min(3, Math.floor(Math.log(n) / Math.log(1024))); return (n / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + u[i]; }
+function exportCsv() {
+  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['id', 'name', 'collection', 'rank', 'status', 'tags', 'width', 'height', 'frames', 'owned', 'added'],
+    ...state.capes.map(c => [c.id, c.name, c.collection || '', c.rank || '', stOf(c), (c.tags || []).join(' '), c.w || '', c.h || '', isAnim(c) ? c.frames.length : 1, c.owned ? 1 : 0, c.added || ''])];
+  saveFile(new Blob(['\ufeff' + rows.map(r => r.map(esc).join(',')).join('\r\n')], {type: 'text/csv'}), 'cape-vault-capes-' + new Date().toISOString().slice(0, 10) + '.csv');
+  logAct('Exported cape list (CSV)'); toast('Cape list exported.');
+}
+function setReport(title, ids) { state.rep = {title, ids}; schedule(); }
+function findDupes() {
+  const g = new Map(); for (const c of state.capes) { const k = c.name.trim().toLowerCase(); (g.get(k) || g.set(k, []).get(k)).push(c); }
+  const ids = []; for (const l of g.values()) if (l.length > 1) { l.sort((a, b) => String(a.added || '').localeCompare(String(b.added || ''))); ids.push(...l.slice(1).map(c => c.id)); }
+  setReport('Duplicate names (the oldest of each name is left out)', ids);
+}
+async function findBroken() {
+  toast('Checking images…'); const bad = [];
+  for (const c of state.capes) { try { if (!c.assetId) throw new Error('none'); await fetchAsset(c.assetId); } catch (e) { bad.push(c.id); } }
+  setReport('Capes with a missing or unreadable image', bad);
+}
+function renderSettings() {
+  const root = $('#settingsPage'), caps = state.capes;
+  const colls = [...new Set(caps.map(c => c.collection).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const tagMap = new Map(); for (const c of caps) for (const t of c.tags || []) tagMap.set(t, (tagMap.get(t) || 0) + 1);
+  const tags = [...tagMap.keys()].sort();
+  const usage = h('b', {text: '…'});
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { usage.textContent = fmtBytes(e.usage || 0); }).catch(() => { usage.textContent = 'n/a'; }); else usage.textContent = 'n/a';
+  const tile = (num, label) => h('div', {class: 'ovt'}, typeof num === 'object' ? num : h('b', {text: String(num)}), h('span', {text: label}));
+  const nPub = caps.filter(isPublic).length;
+  const overview = h('div', {class: 'ovr'}, tile(caps.length, 'Capes'), tile(nPub, 'Visible in vault'), tile(caps.length - nPub, 'Hidden'),
+    tile(caps.filter(isAnim).length, 'Animated'), tile(colls.length, 'Collections'), tile(tags.length, 'Tags'), tile(usage, 'Storage used'));
+
+
+  /* Website */
+  const accSel = h('select', {'aria-label': 'Accent colour'}, [['gold', 'Gold (default)'], ['blue', 'Blue'], ['purple', 'Purple'], ['green', 'Green'], ['red', 'Red'], ['cyan', 'Cyan'], ['pink', 'Pink'], ['custom', 'Custom…']].map(([v, l]) => h('option', {value: v, text: l}))); accSel.value = CFG.accent;
+  accSel.addEventListener('change', () => setCfg('accent', accSel.value));
+  const accCol = h('input', {type: 'color', 'aria-label': 'Custom accent colour'}); accCol.value = okHex(CFG.accentCustom) ? CFG.accentCustom : '#3aa0ff';
+  accCol.addEventListener('change', () => { CFG.accentCustom = accCol.value; setCfg('accent', 'custom'); });
+  const gSite = sGroup('Website', 'Name, look and feel of the whole site.',
+    sText('siteName', 'Site name', 'Shown in the header.', 'CAPE VAULT', 40),
+    sText('siteTag', 'Tagline', 'Small text under the name. Empty hides it.', 'AlphaClient cape database', 60),
+    sText('pageTitle', 'Browser tab title', 'Empty keeps the default.', 'AlphaClient Cape Vault', 70),
+    sRow('Accent colour', 'Buttons, highlights and badges. Pick “Custom…” for any colour.', h('div', {class: 'ctl'}, accSel, accCol)),
+    sSelect('defTheme', 'Default theme', 'For visitors who haven’t picked light or dark themselves.', [['auto', 'Follow the device'], ['dark', 'Dark'], ['light', 'Light']]),
+    sSelect('fontSize', 'Text size', '', [[14, 'Small'], [15, 'Normal'], [16, 'Large'], [17, 'Larger']]),
+    sSelect('width', 'Page width', '', [[1180, 'Narrow'], [1500, 'Normal'], [1900, 'Wide'], [0, 'Full width']]),
+    sToggle('calm', 'Calm mode', 'Turns off transitions and automatic animations across the whole site.'));
+
+  /* Navigation */
+  const gNav = sGroup('Pages and navigation', 'Show or hide parts of the vault.',
+    sToggle('showSearch', 'Search bar', ''), sToggle('showSort', 'Sort menu', ''), sToggle('showView', 'View switcher (Capes, UV, List)', ''),
+    sToggle('showSize', 'Card size switcher', ''), sToggle('showStats', 'Numbers at the top', ''), sToggle('showTheme', 'Light/dark button', ''),
+    sToggle('showMaker', 'Cape Maker button', ''),
+    sToggle('secOwned', 'Sidebar: Owned', ''), sToggle('secColl', 'Sidebar: Collections', ''), sToggle('secRank', 'Sidebar: Access rank', ''),
+    sToggle('secStatus', 'Sidebar: Status', ''), sToggle('secTags', 'Sidebar: Tags', ''));
+
+  /* Links and footer */
+  const gLinks = sGroup('Links and footer', '',
+    sToggle('showHome', 'Home button', ''),
+    sText('homeUrl', 'Home page address', 'Empty uses the default (AlphaClient_Home.html).', 'AlphaClient_Home.html', 200),
+    sText('discordUrl', 'Discord link', 'Adds a Discord button in the header. Must start with https://', 'https://discord.gg/…', 200),
+    sText('footText', 'Footer text', 'Shown at the bottom of every page. Empty hides it.', '© AlphaClient', 160),
+    sToggle('footDisc', 'Mojang / Microsoft disclaimer', 'Adds the “not affiliated” line to the footer.'));
+
+  /* Access and maintenance */
+  const mt = h('textarea', {maxlength: 240, 'aria-label': 'Maintenance message'}); mt.value = CFG.maintMsg; mt.addEventListener('change', () => setCfg('maintMsg', clean(mt.value)));
+  const gMaint = sGroup('Access and maintenance', '',
+    sToggle('maint', 'Maintenance mode', 'Players see a maintenance page instead of the vault. Admin stays open.'),
+    sText('maintTitle', 'Maintenance title', '', 'Back soon', 60),
+    sRow('Maintenance message', 'Up to 240 characters.', mt, true),
+    sToggle('adminBtn', 'Show the Admin button to everyone', 'Off hides it. Open Admin by adding #admin to the address.'),
+    sToggle('noindex', 'Hide this site from search engines', 'Adds a “noindex” tag. Only works once the page is online.'));
+
+  /* Advanced */
+  const cssT = h('textarea', {class: 'code', maxlength: 4000, spellcheck: 'false', placeholder: '/* e.g. .card{border-radius:4px} */', 'aria-label': 'Custom CSS'}); cssT.value = CFG.customCss;
+  cssT.addEventListener('change', () => setCfg('customCss', cssT.value.slice(0, 4000)));
+  const gAdv = sGroup('Advanced', '', sRow('Custom CSS', 'Styles added on top of the site. CSS only, up to 4000 characters. Clear it to undo.', cssT, true));
+
+  /* Visibility */
+  const pubs = h('div', {class: 'pubs'}, STATUSES.map(s => { const i = h('input', {type: 'checkbox', checked: CFG.pub.includes(s), 'aria-label': s});
+    i.addEventListener('change', () => setCfg('pub', STATUSES.filter(x => x === s ? i.checked : CFG.pub.includes(x)))); return h('label', {class: 'pchip'}, i, h('span', {text: s})); }));
+  const annT = h('textarea', {maxlength: 240, placeholder: 'e.g. New space capes are coming soon!', 'aria-label': 'Announcement text'}); annT.value = CFG.annText;
+  annT.addEventListener('change', () => setCfg('annText', clean(annT.value)));
+  const gVis = sGroup('Visibility', 'Control what players see in the vault.',
+    sRow('Statuses visible in the vault', 'Capes on a checked status are shown to everyone. Community Ideas are unreviewed, so think twice before showing them.', pubs, true),
+    sToggle('annOn', 'Show an announcement banner', 'A message across the top of the vault.'),
+    sSelect('annTone', 'Banner style', '', [['info', 'Info'], ['new', 'Highlight'], ['warn', 'Warning']]),
+    sRow('Banner text', 'Up to 240 characters.', annT, true),
+    sToggle('downloads', 'Players can download capes', 'Admins can always download.'));
+
+  /* Community */
+  const gCom = sGroup('Community ideas', '',
+    sToggle('ideasOn', 'Accept cape ideas from the community', 'Turns the “Add cape idea” button on or off.'),
+    sToggle('ideasDesc', 'Require a short description', 'At least 10 characters about the idea.'),
+    sSelect('ideaStatus', 'New ideas land on status', '', STATUSES.map(s => [s, s])));
+
+  /* Uploads */
+  const defColl = h('input', {type: 'text', maxlength: 60, list: 'colls', placeholder: 'None', 'aria-label': 'Default collection'}); defColl.value = CFG.defColl;
+  defColl.addEventListener('change', () => setCfg('defColl', clean(defColl.value)));
+  const gUp = sGroup('Uploads', 'Rules for new capes, from Admin and from ideas.',
+    sSelect('maxMB', 'Maximum PNG size', '', [[2, '2 MB'], [4, '4 MB'], [8, '8 MB'], [16, '16 MB'], [32, '32 MB']]),
+    sSelect('maxFrames', 'Maximum frames per animated cape', 'Applies to Cape Maker .zip files.', [[24, '24'], [48, '48'], [96, '96'], [128, '128'], [256, '256']]),
+    sToggle('strictRatio', 'Only accept 2:1 images', 'Rejects anything that isn’t 2:1, like 1024×512.'),
+    sSelect('minW', 'Minimum width', '', [[0, 'No minimum'], [512, '512 px'], [1024, '1024 px']]),
+    sSelect('defStatus', 'Default status for new capes', 'Preselected in “Add capes”.', STATUSES.map(s => [s, s])),
+    sSelect('defRank', 'Default rank for new capes', '', RANKS.map(r => [r, r])),
+    sRow('Default collection for new capes', '', defColl), collList());
+
+  /* Vault defaults */
+  const gDef = sGroup('Vault defaults', 'What players see until they pick something themselves.',
+    sSelect('defView', 'Default view', '', [['', 'Cards'], ['uv', 'UV map'], ['list', 'List']]),
+    sSelect('defSize', 'Default card size', '', [['', 'Medium'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]),
+    sSelect('defSort', 'Default sort', '', [['', 'Newest'], ['new', 'Newest'], ['old', 'Oldest'], ['name', 'Name A–Z'], ['fav', 'Favorites first'], ['coll', 'Collection']]),
+    sToggle('hoverAnim', 'Animated capes play on hover', 'Off keeps cards still.'),
+    sToggle('remember', 'Remember search and filters', 'Opens the vault with the last search and filters still applied. Filters that no longer exist are ignored.'));
+
+  /* Tools */
+  const sel = (label, items, first) => h('select', {'aria-label': label}, [first ? h('option', {value: '', text: first}) : null, ...items].filter(Boolean));
+  const stOpts = () => STATUSES.map(x => h('option', {value: x, text: x}));
+  const toolRow = (label, hint, ...ctl) => sRow(label, hint, h('div', {class: 'ctl'}, ...ctl), false);
+  const btn = (label, fn, cls) => h('button', {class: 'btn sm ' + (cls || ''), onclick: fn}, label);
+
+  const rep = state.rep;
+  const repBox = rep ? h('div', {class: 'rep'},
+    h('b', {text: rep.title + ': ' + rep.ids.length}),
+    rep.ids.length ? h('ul', {}, rep.ids.slice(0, 12).map(id => { const c = caps.find(x => x.id === id); return h('li', {text: c ? c.name : id}); })) : h('p', {text: 'Nothing found. All good.'}),
+    rep.ids.length > 12 ? h('small', {text: '+ ' + (rep.ids.length - 12) + ' more'}) : null,
+    h('div', {class: 'acts'},
+      btn('Dismiss', () => { state.rep = null; schedule(); }))) : null;
+
+  const cSel = sel('Collection', colls.map(k => h('option', {value: k, text: k + ' (' + caps.filter(c => c.collection === k).length + ')'})), 'Choose collection…');
+  const cNew = h('input', {type: 'text', maxlength: 60, placeholder: 'New name (empty = remove)', 'aria-label': 'New collection name'});
+  const tOld = sel('Tag', tags.map(t => h('option', {value: t, text: t + ' (' + tagMap.get(t) + ')'})), 'Choose tag…');
+  const tNew = h('input', {type: 'text', maxlength: 40, placeholder: 'New tag (empty = remove)', 'aria-label': 'New tag'});
+  const mFrom = sel('From status', stOpts()), mTo = sel('To status', stOpts()); mFrom.value = IDEA; mTo.value = 'Concept';
+  state.delSt = STATUSES.includes(state.delSt) ? state.delSt : IDEA;
+  const dSel = sel('Status to empty', stOpts()); dSel.value = state.delSt; dSel.addEventListener('change', () => { state.delSt = dSel.value; state.armed = null; schedule(); });
+  const inSt = caps.filter(c => stOf(c) === state.delSt);
+
+  const gTools = sGroup('Tools', 'Bulk changes and checks. Changes are written to the activity log.',
+    toolRow('Find problems', 'Shows a list you can select in the table.',
+      btn('Duplicate names', findDupes), btn('Broken images', findBroken),
+      btn('No collection', () => setReport('Capes without a collection', caps.filter(c => !c.collection).map(c => c.id))),
+      btn('No tags', () => setReport('Capes without tags', caps.filter(c => !(c.tags || []).length).map(c => c.id))),
+      btn('Not 2:1', () => setReport('Capes that aren’t 2:1', caps.filter(c => c.w && c.h && c.w / c.h !== 2).map(c => c.id)))),
+    repBox ? h('div', {class: 'setrow col'}, repBox) : null,
+    toolRow('Rename or remove a collection', 'Moves every cape in it.', cSel, cNew, btn('Apply', async () => {
+      if (!cSel.value) { toast('Choose a collection first.'); return; }
+      await bulkPatch(caps.filter(c => c.collection === cSel.value).map(c => c.id), {collection: clean(cNew.value)}, 'Collection updated'); })),
+    toolRow('Rename, merge or remove a tag', 'Renaming to an existing tag merges them.', tOld, tNew, btn('Apply', async () => {
+      const o = tOld.value; if (!o) { toast('Choose a tag first.'); return; }
+      const raw = clean(tNew.value), n = raw ? slug(raw) : '', keep = n && n !== 'x' ? n : '';
+      const hit = caps.filter(c => (c.tags || []).includes(o));
+      for (const c of hit) await saveCape(c.id, {tags: [...new Set(c.tags.map(t => t === o ? keep : t).filter(Boolean))]});
+      logAct('Tag “' + o + '” → ' + (keep ? '“' + keep + '”' : 'removed') + ' on ' + hit.length + ' capes'); toast('Tag updated (' + hit.length + ')'); })),
+    toolRow('Move every cape to another status', '', mFrom, h('span', {text: '→'}), mTo, btn('Move', async () => {
+      if (mFrom.value === mTo.value) { toast('Pick two different statuses.'); return; }
+      await bulkPatch(caps.filter(c => stOf(c) === mFrom.value).map(c => c.id), {status: mTo.value}, 'Moved to ' + mTo.value); })),
+    toolRow('Reset marks', 'For everybody in this vault.',
+      armBtn('clrown', 'Clear all Owned', () => bulkPatch(caps.filter(c => c.owned).map(c => c.id), {owned: false}, 'Owned cleared'), 'danger'),
+      armBtn('clrfav', 'Clear all Favorites', () => bulkPatch(caps.filter(c => c.fav).map(c => c.id), {fav: false}, 'Favorites cleared'), 'danger')),
+    toolRow('Export', 'A spreadsheet of every cape (no images).', btn('Download CSV', exportCsv)));
+
+  /* Activity log */
+  let log = []; try { log = JSON.parse(store('log') || '[]') || []; } catch (e) {}
+  const gLog = sGroup('Activity log', 'The last admin actions on this device.',
+    log.length ? h('div', {class: 'logbox'}, log.slice(0, 40).map(e => h('div', {class: 'logrow'}, h('time', {text: new Date(e.t).toLocaleString()}), h('span', {text: e.m})))) : h('div', {class: 'setrow'}, h('small', {class: 'lbl', text: 'Nothing logged yet.'})),
+    h('div', {class: 'setrow'}, h('div', {class: 'lb'}), btn('Clear log', () => { store('log', '[]'); schedule(); })));
+
+  /* Danger zone */
+  const gDng = sGroup('Danger zone', '',
+    toolRow('Empty a status', 'Deletes the capes and their images. This can’t be undone.', dSel,
+      inSt.length ? armBtn('delst', 'Delete ' + inSt.length + (inSt.length === 1 ? ' cape' : ' capes'), () => { logAct('Emptied status ' + state.delSt); bulkDelete(inSt.map(c => c.id)); }, 'danger') : h('small', {class: 'lbl', text: 'Nothing on this status.'})),
+    toolRow('Reset all settings', 'Puts every setting on this page back to its default. Capes aren’t touched.',
+      armBtn('rstcfg', 'Reset settings', () => { CFG = Object.assign({}, CFG_DEF); saveCfg(); applyCfg(); applySite(); logAct('Settings reset'); toast('Settings reset.'); schedule(); }, 'danger')));
+
+  root.replaceChildren(
+    h('nav', {class: 'crumbs', 'aria-label': 'Breadcrumb'}, h('button', {onclick: () => go(false)}, 'Vault'), h('span', {text: '›'}), h('button', {onclick: () => go(true)}, 'Admin'), h('span', {text: '›'}), h('span', {class: 'here', 'aria-current': 'page', text: 'Settings'})),
+    h('h2', {text: 'Admin settings'}),
+    h('p', {class: 'sub2', text: 'These settings are saved on this device. Changes apply straight away.'}),
+    overview, gSite, gNav, gLinks, gMaint, gVis, gCom, gUp, gDef, gTools, gAdv, gLog, gDng);
+}
+
 function wire(){
-  $('#themeBtn').addEventListener('click',()=>{const current=document.documentElement.dataset.theme||'auto';document.documentElement.dataset.theme=current==='dark'?'light':'dark'});
+  $('#themeBtn').addEventListener('click',()=>{const current=document.documentElement.dataset.theme||'auto',next=current==='dark'?'light':'dark';store('theme',next);document.documentElement.dataset.theme=next});
   $('#q').addEventListener('input',e=>{state.q=e.target.value.slice(0,120);schedule()});
   $('#sort').addEventListener('change',e=>{state.sort=e.target.value;schedule()});
   $('#viewSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;state.view=b.dataset.v;
@@ -530,7 +796,7 @@ window.addEventListener('message',async event=>{
 const state = {
   capes: [], loaded: false, db: null, assets: null, dl: null, canWrite: null, username: '', dbChecked: false,
   q: '', coll: 'all', rank: 'all', status: 'all', tag: null, favOnly: false, ownedOnly: false, admin: false, sel: new Set(), aq: '', armed: null, sub: null, maker: false, stSel: 'all', stq: '', stSort: 'new',
-  sort: 'new', view: 'cape', size: 'm', openId: null, tab: 'rot', uvLines: true, uvCrop: true, loadErr: false
+  sort: 'new', view: 'cape', size: 'm', openId: null, tab: 'rot', uvLines: true, uvCrop: true, loadErr: false, rep: null, delSt: IDEA
 };
 
 /* ---------- tiny helpers ---------- */
@@ -1093,7 +1359,7 @@ async function submitIdea() {
     if (q.blobs && q.blobs.length > 1) { for (const b of q.blobs) frames.push((await state.assets.upload(b, {type: 'image/png'})).id); res = {id: frames[0]}; }
     else res = await state.assets.upload(q.file, {type: 'image/png'});
     const id = slug(q.name) + '-' + Math.random().toString(36).slice(2, 6);
-    await state.db.collection('capes').doc(id).set({name: clean(q.name) || 'Untitled idea', collection: '', rank: 'Unassigned', status: IDEA, tags: [], notes, fav: false, owned: false, assetId: res.id, w: q.w, h: q.h, added: new Date().toISOString(), ...(frames.length > 1 ? {frames, ms: q.ms} : {})});
+    await state.db.collection('capes').doc(id).set({name: clean(q.name) || 'Untitled idea', collection: '', rank: 'Unassigned', status: (STATUSES.includes(CFG.ideaStatus) ? CFG.ideaStatus : IDEA), tags: [], notes, fav: false, owned: false, assetId: res.id, w: q.w, h: q.h, added: new Date().toISOString(), ...(frames.length > 1 ? {frames, ms: q.ms} : {})});
     closeAdd(); toast('Thanks! Your idea was sent to the Alpha team.');
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Send idea';
