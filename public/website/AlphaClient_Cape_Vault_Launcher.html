@@ -808,7 +808,7 @@ function buildInfo(c) {
     h('div', {class: 'badges'},
       c.rank && c.rank !== 'Unassigned' ? h('span', {class: 'badge gold', text: c.rank}) : null,
       h('span', {class: 'badge'}, h('span', {class: 'dot s-' + slug(c.status || 'Concept')}), c.status || 'Concept'),
-      dims ? h('span', {class: 'badge' + (odd ? ' warn' : ''), text: dims + (odd ? ' · not 2:1' : '')}) : null,
+      dims ? h('span', {class: 'badge' + (odd ? ' warn' : ''), text: dims + (isAnim(c) ? ' · ' + c.frames.length + 'f' : '') + (odd ? ' · not 2:1' : '')}) : null,
       isAnim(c) ? h('span', {class: 'badge gold', text: 'Animated · ' + c.frames.length + ' frames · ' + (c.ms || 50) + ' ms'}) : null)
   ];
   if (w) {
@@ -994,17 +994,28 @@ async function addAnimationFrames(files) {
   const firstName = selected[0].name.replace(/\.png$/i, '').replace(/(?:[_ -]?\d+)$/, '').replace(/[_-]+/g, ' ').trim();
   const fallbackName = !firstName || /^(frame|image|img|screenshot)$/i.test(firstName) ? 'Animated Cape' : niceName(firstName + '.png');
   const previewUrl = URL.createObjectURL(selected[0]);
-  queue.push({file: selected[0], blobs: selected, ms: 100, url: previewUrl, w: width, h: height, name: fallbackName, state: 'ready'});
+  queue.push({file: selected[0], blobs: selected, ms: 50, url: previewUrl, w: width, h: height, name: fallbackName, state: 'ready'});
   renderQueue();
 }
 async function addFiles(files) {
+  const pngs = [];
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) { try { await addZip(f); } catch (e) { toast(e && e.message ? e.message : 'Zip kon niet worden gelezen.'); } continue; }
     if (!/\.png$/i.test(f.name) && f.type !== 'image/png') { toast('Only PNG files are supported.'); continue; }
-    if (f.size > CFG.maxMB * 1024 * 1024) { toast(f.name + ' is over ' + CFG.maxMB + ' MB.'); continue; }
-    const url = await readFile(f), [w, hh] = await imgDims(url);
-    { const bad = dimRule(w, hh); if (bad) { toast(f.name + ' ' + bad + '.'); continue; } }
-    queue.push({file: f, url, w, h: hh, name: niceName(f.name), state: 'ready'});
+    pngs.push(f);
+  }
+
+  if (pngs.length > 1) {
+    await addAnimationFrames(pngs);
+  } else if (pngs.length === 1) {
+    const f = pngs[0];
+    if (f.size > CFG.maxMB * 1024 * 1024) { toast(f.name + ' is over ' + CFG.maxMB + ' MB.'); }
+    else {
+      const url = await readFile(f), [w, hh] = await imgDims(url);
+      const bad = dimRule(w, hh);
+      if (bad) toast(f.name + ' ' + bad + '.');
+      else queue.push({file: f, url, w, h: hh, name: niceName(f.name), state: 'ready'});
+    }
   }
   renderQueue();
 }
