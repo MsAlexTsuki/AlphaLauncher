@@ -1552,13 +1552,35 @@ function patchToRow(p) {
   const m = { name: 'name', collection: 'collection', rank: 'rank', status: 'status', tags: 'tags', notes: 'notes', assetId: 'asset_path', w: 'w', h: 'h', added: 'added' };
   const out = {}; for (const [k, v] of Object.entries(p)) if (m[k]) out[m[k]] = v; return out;
 }
+async function getLauncherSupabase() {
+  const fromWindow = () => {
+    if (window.alphaSupabase) return window.alphaSupabase;
+    try {
+      if (window.parent && window.parent !== window && window.parent.alphaSupabase) {
+        return window.parent.alphaSupabase;
+      }
+    } catch (e) {}
+    return null;
+  };
+
+  /* The Vault is hosted in an iframe. Wait briefly for the Launcher to expose
+     its existing Supabase client instead of creating a second client/session. */
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const client = fromWindow();
+    if (client) return client;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return fromWindow();
+}
+
 async function connectBackend() {
-  /* Geen Supabase of geen sessie -> lokale modus (alleen in deze browser/webview), zonder inloggen. */
-  const canCloud = window.alphaSupabase || (!SUPABASE_ANON_KEY.startsWith('PLAK_') && window.supabase);
+  /* Reuse the Launcher's authenticated Supabase client from the parent frame. */
+  const launcherSupabase = await getLauncherSupabase();
+  const canCloud = launcherSupabase || (!SUPABASE_ANON_KEY.startsWith('PLAK_') && window.supabase);
   let session = null;
   if (canCloud) {
     try {
-      sb = window.alphaSupabase || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      sb = launcherSupabase || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       if (window.alphaSession && window.alphaSession.access_token) await sb.auth.setSession(window.alphaSession);
       session = (await sb.auth.getSession()).data.session;
     } catch (e) { session = null; }
