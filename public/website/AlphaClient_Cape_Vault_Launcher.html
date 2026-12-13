@@ -889,6 +889,8 @@ function openAdd() {
   queue = [];
   const m = $('#addDlg'); m.hidden = false; document.body.style.overflow = 'hidden';
   const input = h('input', {type: 'file', accept: 'image/png,.zip,application/zip', multiple: true, hidden: true, onchange: e => { addFiles([...e.target.files]); e.target.value = ''; }});
+  const animationInput = h('input', {type: 'file', accept: 'image/png,.png', multiple: true, hidden: true, onchange: e => { addAnimationFrames([...e.target.files]); e.target.value = ''; }});
+  const animationButton = h('button', {class: 'btn sm', type: 'button', onclick: () => animationInput.click()}, 'Choose animation frames');
   const drop = h('div', {class: 'drop', tabindex: '0', role: 'button', onclick: () => input.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } }},
     h('b', {text: 'Drop cape PNGs or a Cape Maker .zip here'}), h('span', {text: 'or tap to choose — PNG 1024×512, or a .zip with frame_000.png … for an animated cape'}));
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -903,7 +905,9 @@ function openAdd() {
   m.replaceChildren(h('div', {class: 'sheet narrow', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add capes'},
     h('button', {class: 'x', 'aria-label': 'Close', onclick: closeAdd}, '×'),
     h('h2', {text: 'Add capes'}), h('p', {text: 'Upload cape textures to the vault. Name each one and pick where it belongs.'}),
-    drop, input, h('div', {class: 'files', id: 'a-files'}),
+    drop, input, animationInput,
+    h('div', {class: 'acts', style: 'margin-top:8px;justify-content:flex-start'}, animationButton, h('small', {class: 'note', text: 'Select all PNG frames for one animated cape. Frames are sorted by filename.'})),
+    h('div', {class: 'files', id: 'a-files'}),
     h('div', {class: 'two'}, h('div', {class: 'field'}, h('label', {for: 'a-coll', text: 'Collection'}), coll, cl), h('div', {class: 'field'}, h('label', {for: 'a-rank', text: 'Access rank'}), rank)),
     h('div', {class: 'two', style: 'margin-top:10px'}, h('div', {class: 'field'}, h('label', {for: 'a-stat', text: 'Status'}), stat), h('div', {class: 'field'}, h('label', {for: 'a-tags', text: 'Tags'}), tags)),
     state.assets ? null : h('div', {class: 'note', style: 'margin-top:12px', text: 'Uploading needs Editor access to this page.'}),
@@ -968,6 +972,31 @@ async function addZip(f) {
   { const bad = dimRule(w, hh); if (bad) throw new Error(f.name + ' ' + bad + '.'); }
   queue.push({file: blobs[0], blobs, ms: Math.max(20, Math.min(2000, +meta.frameTimeMs || 50)), url, w, h: hh, name: clean(meta.name) || niceName(f.name), state: 'ready'});
 }
+async function addAnimationFrames(files) {
+  const selected = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}));
+  if (selected.length < 2) { toast('Select at least two PNG frames for an animation.'); return; }
+  if (selected.length > CFG.maxFrames) { toast('This animation has ' + selected.length + ' frames. The maximum is ' + CFG.maxFrames + '.'); return; }
+
+  let width = 0, height = 0;
+  for (const file of selected) {
+    if (!/\.png$/i.test(file.name) && file.type !== 'image/png') { toast(file.name + ' is not a PNG image.'); return; }
+    if (file.size > CFG.maxMB * 1024 * 1024) { toast(file.name + ' is over ' + CFG.maxMB + ' MB.'); return; }
+    const tempUrl = URL.createObjectURL(file);
+    const [w, hh] = await imgDims(tempUrl);
+    URL.revokeObjectURL(tempUrl);
+    if (!w || !hh) { toast('Could not read ' + file.name + '.'); return; }
+    const bad = dimRule(w, hh);
+    if (bad) { toast(file.name + ' ' + bad + '.'); return; }
+    if (!width) { width = w; height = hh; }
+    else if (w !== width || hh !== height) { toast('All animation frames must have the same dimensions.'); return; }
+  }
+
+  const firstName = selected[0].name.replace(/\.png$/i, '').replace(/(?:[_ -]?\d+)$/, '').replace(/[_-]+/g, ' ').trim();
+  const fallbackName = !firstName || /^(frame|image|img|screenshot)$/i.test(firstName) ? 'Animated Cape' : niceName(firstName + '.png');
+  const previewUrl = URL.createObjectURL(selected[0]);
+  queue.push({file: selected[0], blobs: selected, ms: 100, url: previewUrl, w: width, h: height, name: fallbackName, state: 'ready'});
+  renderQueue();
+}
 async function addFiles(files) {
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) { try { await addZip(f); } catch (e) { toast(e && e.message ? e.message : 'Zip kon niet worden gelezen.'); } continue; }
@@ -999,14 +1028,18 @@ async function submitAdd() {
   for (const q of queue) {
     if (q.state === 'done' || !q.w) continue;
     go.textContent = 'Uploading ' + (ok + 1) + '…';
+    let res = null, frames = [];
     try {
-      let res, frames = [];
       if (q.blobs && q.blobs.length > 1) { for (const b of q.blobs) frames.push((await state.assets.upload(b, {type: 'image/png'})).id); res = {id: frames[0]}; }
       else res = await state.assets.upload(q.file, {type: 'image/png'});
       const id = slug(q.name) + '-' + Math.random().toString(36).slice(2, 6);
       await state.db.collection('capes').doc(id).set({name: clean(q.name) || 'Untitled cape', collection: common.collection, rank: common.rank, status: common.status, tags: common.tags, notes: '', fav: false, owned: false, assetId: res.id, w: q.w, h: q.h, added: new Date().toISOString(), ...(frames.length > 1 ? {frames, ms: q.ms} : {})});
       q.state = 'done'; ok++;
-    } catch (e) { q.state = 'error'; q.err = errMsg(e); }
+    } catch (e) {
+      const uploadedPaths = frames.length ? frames : (res && res.id ? [res.id] : []);
+      if (uploadedPaths.length) await Promise.all(uploadedPaths.map(path => state.assets.delete(path).catch(() => {})));
+      q.state = 'error'; q.err = errMsg(e);
+    }
     renderQueue();
   }
   if (ok) logAct('Added ' + ok + (ok === 1 ? ' cape' : ' capes'));
