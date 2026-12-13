@@ -3722,6 +3722,125 @@ const _d=draw;draw=function(){off();_d.apply(this,arguments);try{home();lvPanel(
 paintLvl();paintFab();
 })();
 </script>
+<style id="players-plus">
+.pxwrap .btn:disabled,.pxwrap .kb:disabled{opacity:.4;cursor:default}
+.pxhead{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}.pxhead h3{margin:0;font-size:1.35rem}.pxhead .sp{flex:1}
+.pxgrid{display:grid;grid-template-columns:1fr 1.45fr;gap:14px;margin-bottom:14px}.pxgrid .panel{margin:0}
+@media (max-width:1100px){.pxgrid{grid-template-columns:1fr}}
+.pxbal{display:flex;align-items:center;gap:10px;font-size:2.1rem;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}.pxbal .c{width:28px;height:28px}
+.pxstats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 16px}.pxstats div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.pxstats span{display:block;color:var(--muted);font-size:.78rem}.pxstats b{font-weight:600;font-variant-numeric:tabular-nums}
+.pxlab{display:flex;flex-direction:column;gap:6px;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+.pxin{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--text)}
+.pxchips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 14px}
+.pxck{display:flex;align-items:center;gap:8px;color:var(--text);font-size:.88rem;margin:4px 0 14px}
+.pxrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}.pxrow .btn{padding:9px 16px}
+.pxcat{margin:10px 0 2px}.pxcat .kb{display:inline-flex;align-items:center;gap:6px}
+.pxcat .kb .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.pxlist{max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.ppick{display:grid;grid-template-columns:auto 14px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.ppick:first-child{border-top:0}.ppick:hover{background:#ffffff08}.ppick>span:nth-child(3){display:flex;flex-direction:column}.ppick small{color:var(--muted)}.ppick .pp{font-variant-numeric:tabular-nums;color:var(--coin);font-weight:600}
+.btn.warn,.kb.warn{background:#ff4f4f22;color:#ffb3b3;border:1px solid #ff4f4f66}
+.tr.pxon{background:color-mix(in srgb,var(--acc) 12%,var(--bg2))}
+.pxbar{margin-bottom:14px}
+</style>
+<script id="players-plus-js">
+/* ===== Players+: manage coins and items (search, sort, bulk give, bundles, confirm steps, reasons, notifications) ===== */
+(function(){
+const PX={q:"",sort:"name",seg:"all",iq:"",icat:"all",sel:new Set(),amt:500,reason:"",notify:true,conf:null,bundle:""};
+const cur=()=>PL.find(x=>x.id===PSel),inP=()=>tab==="admin"&&aTab==="players",rs=()=>PX.reason.trim();
+const sp=name=>PUR.filter(x=>x.player===name&&!x.refunded);
+const stat=p=>{const l=sp(p.username);return{spent:l.reduce((s,x)=>s+x.price,0),n:l.length,last:l.reduce((m,x)=>Math.max(m,+new Date(x.at)),0)}};
+const SORTS={name:["Name A–Z",(a,b)=>a.username.localeCompare(b.username)],bal:["Balance, high to low",(a,b)=>b.balance-a.balance],ball:["Balance, low to high",(a,b)=>a.balance-b.balance],items:["Most items",(a,b)=>b.owned.length-a.owned.length],spent:["Biggest spender",(a,b)=>stat(b).spent-stat(a).spent]};
+const SEGS={all:"All players",rich:"5,000+ coins",zero:"No coins",noitems:"No items"};
+const rows=()=>{const q=PX.q.trim().toLowerCase();let L=PL.filter(p=>!q||p.username.toLowerCase().includes(q));
+ if(PX.seg==="rich")L=L.filter(p=>p.balance>=5000);else if(PX.seg==="zero")L=L.filter(p=>!p.balance);else if(PX.seg==="noitems")L=L.filter(p=>!p.owned.length);
+ return L.sort((SORTS[PX.sort]||SORTS.name)[1])};
+const pickList=p=>{const q=PX.iq.trim().toLowerCase();return I.filter(i=>!p.owned.includes(i.id)&&(PX.icat==="all"||i.cat===PX.icat)&&(!q||i.name.toLowerCase().includes(q)))};
+const pickerHtml=p=>pickList(p).map(i=>`<label class="ppick"><input type="checkbox" data-pi="${esc(i.id)}" ${PX.sel.has(i.id)?"checked":""}><span class="sw" style="background:var(--${i.rar})"></span><span><b>${esc(i.name)}</b><small>${RN[i.rar]||""} · ${esc(CATS[i.cat]||i.cat)}</small></span><span class="pp">${n(i.price)}</span></label>`).join("")||`<p class="empty" style="padding:12px;margin:0">No items to show. The player may already own them, or the search is too narrow.</p>`;
+const selCount=p=>[...PX.sel].filter(id=>!p.owned.includes(id)&&byId(id)).length;
+function refresh(p,list=true){const l=$("pxlist");if(list&&l)l.innerHTML=pickerHtml(p);const c=selCount(p),b=document.querySelector("[data-pp=givesel]");if(b){b.textContent="Give selected ("+c+")";b.disabled=!c}}
+const tableHtml=()=>{const R=rows();return `<div class="lab" style="margin:0 0 8px">Showing ${R.length} of ${PL.length} players</div><div class="tbl">${R.map(x=>{const st=stat(x);return `<div class="tr${x.id===PSel?" pxon":""}" style="grid-template-columns:1fr 130px 90px 120px auto"><b>${esc(x.username)}</b><span><i class="c" style="width:12px;height:12px;vertical-align:-1px"></i> ${n(x.balance)}</span><span>${x.owned.length} items</span><span>${n(st.spent)} spent</span><button data-pp="sel" data-k="${esc(x.id)}">${x.id===PSel?"Managing":"Manage"}</button></div>`}).join("")||`<p class="empty" style="padding:16px;margin:0">No players match.</p>`}</div>`};
+const tbl=()=>{const t=$("pxtable");if(t)t.innerHTML=tableHtml()};
+const ownedHtml=p=>{const L=p.owned.filter(byId),un=p.owned.length-L.length;if(!L.length&&!un)return `<span class="lab" style="margin-top:6px">No items yet.</span>`;const g={};L.forEach(id=>(g[byId(id).cat]=g[byId(id).cat]||[]).push(id));
+ return Object.entries(g).map(([c,ids])=>`<div class="pxcat"><span class="lab">${esc(CATS[c]||c)} · ${ids.length}</span><div class="checks">${ids.map(id=>`<span class="kb"><span class="sw" style="background:var(--${byId(id).rar})"></span>${esc(byId(id).name)} <button data-a="prem" data-k="${esc(id)}" aria-label="Remove ${esc(byId(id).name)}">✕</button></span>`).join("")}</div></div>`).join("")+(un?`<span class="lab" style="margin-top:8px">+ ${un} item${un>1?"s":""} that no longer exist in the store</span>`:"")};
+function detail(p){
+ const st=stat(p),ids=p.owned.filter(byId),val=ids.reduce((s,id)=>s+byId(id).price,0),R=rows(),ix=R.findIndex(x=>x.id===p.id),cf=k=>PX.conf===k;
+ const cats=[...new Set(I.map(i=>i.cat))],bl=bundles().filter(b=>b.items.some(id=>byId(id)&&!p.owned.includes(id)));
+ const bsel=bl.some(b=>b.id===PX.bundle)?PX.bundle:(bl[0]&&bl[0].id)||"";
+ const last=st.last?new Date(st.last).toLocaleDateString("en-US",{day:"numeric",month:"short",year:"numeric"}):"Never";
+ const hist=sp(p.username).sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,5),acts=LOG.filter(l=>String(l.text||"").includes(p.username)).slice(0,5),c=selCount(p);
+ return `<div id="f" class="pxwrap"><div class="pxhead"><h3>${esc(p.username)}</h3><span class="lab">${ids.length} items · worth ${n(val)} coins</span><span class="sp"></span>
+ <button class="kb" data-pp="prev" ${R[ix-1]?"":"disabled"}>← Previous</button><button class="kb" data-pp="next" ${R[ix+1]?"":"disabled"}>Next →</button><button class="btn ghost" data-pp="close" style="padding:7px 16px">Close</button></div>
+ <div class="pxgrid"><div class="panel"><span class="lab">Balance</span><div class="pxbal"><i class="c"></i>${n(p.balance)}</div>
+  <div class="pxstats"><div><span>Lifetime spend</span><b>${n(st.spent)}</b></div><div><span>Orders</span><b>${st.n}</b></div><div><span>Last purchase</span><b>${last}</b></div><div><span>Items worth</span><b>${n(val)}</b></div></div>
+  <label class="pxlab">Amount of coins<input class="pxin" name="amt" type="number" min="0" value="${PX.amt}" data-px="amt"></label>
+  <div class="pxchips">${[100,500,1000,5000,10000,50000].map(v=>`<button type="button" class="kb" data-pp="amt" data-k="${v}">${n(v)}</button>`).join("")}</div>
+  <label class="pxlab">Reason (added to the activity log)<input class="pxin" name="reason" maxlength="80" value="${esc(PX.reason)}" data-px="reason" placeholder="E.g. Event reward, compensation"></label>
+  <label class="pxck"><input type="checkbox" data-px="notify" ${PX.notify?"checked":""}>Send the player a notification</label>
+  <div class="pxrow" style="margin-top:0"><button class="btn" data-a="pgive">Give coins</button><button class="btn ghost" data-a="ptake">Remove coins</button><button class="btn ghost ${cf("set")?"warn":""}" data-pp="set">${cf("set")?"Click again: set balance to "+n(PX.amt):"Set balance to amount"}</button></div></div>
+  <div class="panel"><div class="pxrow" style="margin:0 0 4px;justify-content:space-between"><span class="lab">Owned items · ${p.owned.length}</span><button class="btn ghost ${cf("remall")?"warn":""}" data-pp="remall" ${p.owned.length?"":"disabled"} style="padding:6px 14px">${cf("remall")?"Click again to remove all":"Remove all items"}</button></div>${ownedHtml(p)}
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><span class="lab">Give items</span>
+  <div class="pxrow"><input class="pxin" style="flex:1;min-width:140px;width:auto" data-pf="iq" value="${esc(PX.iq)}" placeholder="Search items"><select class="pxin" style="width:auto" data-pf="icat"><option value="all">All categories</option>${cats.map(k=>`<option value="${esc(k)}" ${PX.icat===k?"selected":""}>${esc(CATS[k]||k)}</option>`).join("")}</select></div>
+  <div class="pxlist" id="pxlist" style="margin-top:10px">${pickerHtml(p)}</div>
+  <div class="pxrow"><button class="btn" data-pp="givesel" ${c?"":"disabled"}>Give selected (${c})</button><button class="kb" data-pp="selall">Select all shown</button><button class="kb" data-pp="selnone">Clear</button><button class="btn ghost ${cf("givecat")?"warn":""}" data-pp="givecat" ${PX.icat==="all"?"disabled":""}>${cf("givecat")?"Click again to give all in "+esc(CATS[PX.icat]||PX.icat):"Give all in category"}</button></div>
+  ${bl.length?`<div class="pxrow"><select class="pxin" style="flex:1;width:auto" data-pf="bundle">${bl.map(b=>`<option value="${esc(b.id)}" ${b.id===bsel?"selected":""}>${esc(b.name)} (${b.items.filter(id=>byId(id)&&!p.owned.includes(id)).length} missing)</option>`).join("")}</select><button class="btn ghost" data-pp="givebundle">Give bundle</button></div>`:""}</div></div>
+ <div class="two" style="margin-bottom:14px"><div class="panel"><span class="lab">Recent purchases</span>${hist.map(h=>`<div class="lr"><span style="color:var(--text)">${esc(h.name)}</span><span>${n(h.price)} · ${new Date(h.at).toLocaleDateString("en-US",{day:"numeric",month:"short"})}</span></div>`).join("")||`<p class="lab" style="margin:8px 0 0">No purchases yet.</p>`}</div>
+ <div class="panel"><span class="lab">Recent admin actions</span>${acts.map(l=>`<div class="lr"><span style="color:var(--text)">${esc(l.text)}</span><span>${new Date(l.at).toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"})}</span></div>`).join("")||`<p class="lab" style="margin:8px 0 0">Nothing logged for this player yet.</p>`}</div></div></div>`}
+playersBody=function(){const p=cur(),bal=PL.reduce((s,x)=>s+x.balance,0),it=PL.reduce((s,x)=>s+x.owned.length,0);
+ return `<div class="sec"><h2>Players</h2><span>${PL.length} players</span></div>
+ <div class="kpis">${[["Players",n(PL.length)],["Coins held",n(bal)],["Average balance",n(PL.length?Math.round(bal/PL.length):0)],["Items owned",n(it)]].map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+ <div class="form pxbar"><label style="grid-column:1/3">Search player<input data-pq="q" value="${esc(PX.q)}" placeholder="Alpha Account"></label><label>Sort by<select data-pq="sort">${opt(Object.keys(SORTS),PX.sort,k=>SORTS[k][0])}</select></label><label>Show<select data-pq="seg">${opt(Object.keys(SEGS),PX.seg,k=>SEGS[k])}</select></label></div>
+ ${p?detail(p):`<p class="lab" style="margin:0 0 14px">Pick a player below to manage their coins and items.</p>`}<div id="pxtable">${tableHtml()}</div>`};
+/* ---------- actions ---------- */
+async function run(fn){const _t=toast,r=rs();toast=t=>_t(r&&/ (for|to|from) /.test(t)&&!/^Limit/.test(t)?t+" ("+r+")":t);try{return await fn()}finally{toast=_t}}
+async function sync(p){if(p.username!==S.user)return;if(T){try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned)}}catch(e){}}else{S.bal=p.balance;S.owned=new Set(p.owned)}}
+function note(p,title,text){if(!PX.notify||!window.ntfPush)return;try{ntfPush(p.username,"gift",title,text)}catch(e){}}
+const _pa=playerAct;
+playerAct=async function(a,k){const p=cur();if(!p)return;const el=document.querySelector("#f [name=amt]");if(el)PX.amt=Math.max(0,Math.round(+el.value||0));PX.conf=null;
+ const b0=p.balance,r=rs();await run(()=>_pa(a,k));const d=p.balance-b0;
+ if(d)note(p,d>0?"Coins received":"Coins removed",d>0?`You received ${n(d)} AlphaCoins${r?": "+r:""}.`:`${n(-d)} AlphaCoins were removed from your balance${r?": "+r:""}.`);
+ if(d||a==="prem")PX.reason="";await sync(p);if(inP())admin()};
+async function giveItems(p,list,label){const ids=[...new Set(list)].filter(id=>byId(id)&&!p.owned.includes(id));
+ if(!ids.length){toast(p.username+" already owns these items.");return}
+ const ok=[];let fail=0;for(const id of ids){try{await call("admin_give_item",{playerId:p.id,itemId:id});p.owned.push(id);ok.push(id)}catch(e){fail++}}
+ const r=rs(),nm=ok.map(id=>byId(id).name),what=nm.length===1?nm[0]:n(nm.length)+" items",txt=nm.length>3?nm.slice(0,3).join(", ")+" and "+(nm.length-3)+" more":nm.join(", ");
+ if(ok.length){toast(what+" given to "+p.username+(label?" ("+label+")":"")+(r?" · "+r:""));note(p,"Items received",`You received ${txt}${r?": "+r:""}.`);PX.reason=""}
+ if(fail)toast(n(fail)+" items could not be given. Please try again.");PX.sel=new Set()}
+async function removeAll(p){const r=rs();let ok=0;for(const id of [...p.owned]){try{await call("admin_remove_item",{playerId:p.id,itemId:id});p.owned=p.owned.filter(x=>x!==id);ok++}catch(e){}}
+ if(ok){toast(n(ok)+" items removed from "+p.username+(r?" · "+r:""));note(p,"Items removed",`${n(ok)} items were removed from your account${r?": "+r:""}.`);PX.reason=""}else toast("No items could be removed. Please try again.")}
+const ask=key=>{if(PX.conf===key){PX.conf=null;return true}PX.conf=key;setTimeout(()=>{if(PX.conf===key){PX.conf=null;if(inP())admin()}},5000);admin();return false};
+const pick=id=>{PSel=id;PX.sel=new Set();PX.conf=null;PX.reason="";admin()};
+$("main").addEventListener("click",async e=>{const b=e.target.closest("[data-pp]");if(!b||!inP())return;const a=b.dataset.pp,k=b.dataset.k,p=cur();
+ try{
+  if(a==="sel"){pick(k);$("main").scrollTo({top:0,behavior:"smooth"});return}
+  if(a==="close"){PSel=null;PX.conf=null;admin();return}
+  if((a==="prev"||a==="next")&&p){const R=rows(),t=R[R.findIndex(x=>x.id===p.id)+(a==="next"?1:-1)];if(t)pick(t.id);return}
+  if(!p)return;
+  if(a==="amt"){PX.amt=+k;const el=document.querySelector("#f [name=amt]");if(el)el.value=k;return}
+  if(a==="selall"){pickList(p).forEach(i=>PX.sel.add(i.id));refresh(p);return}
+  if(a==="selnone"){PX.sel=new Set();refresh(p);return}
+  if(a==="set"){const tgt=Math.max(0,Math.round(PX.amt||0)),d=tgt-p.balance;if(!d){toast("Balance is already "+n(tgt)+".");return}if(!ask("set"))return;
+   const el=document.querySelector("#f [name=amt]");if(el)el.value=Math.abs(d);await playerAct(d>0?"pgive":"ptake");PX.amt=tgt;if(inP())admin();return}
+  if(a==="givesel"){await giveItems(p,[...PX.sel])}
+  else if(a==="givebundle"){const s=document.querySelector("[data-pf=bundle]"),bd=s&&bundles().find(x=>x.id===s.value);if(!bd)return;await giveItems(p,bd.items,bd.name)}
+  else if(a==="givecat"){if(PX.icat==="all"||!ask("givecat"))return;await giveItems(p,I.filter(i=>i.cat===PX.icat).map(i=>i.id),CATS[PX.icat]||PX.icat)}
+  else if(a==="remall"){if(!ask("remall"))return;await removeAll(p)}
+  else return;
+  await sync(p);if(inP())admin()
+ }catch(err){toast("Action failed. Please try again.")}});
+$("main").addEventListener("input",e=>{const t=e.target;if(!inP())return;
+ if(t.dataset.px==="amt")PX.amt=Math.max(0,Math.round(+t.value||0));
+ else if(t.dataset.px==="reason")PX.reason=t.value;
+ else if(t.dataset.pq==="q"){PX.q=t.value;tbl()}
+ else if(t.dataset.pf==="iq"){PX.iq=t.value;const p=cur();if(p)refresh(p)}});
+$("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
+ if(t.dataset.px==="notify")PX.notify=t.checked;
+ else if(t.dataset.pq==="sort"||t.dataset.pq==="seg"){PX[t.dataset.pq]=t.value;tbl()}
+ else if(t.dataset.pf==="icat"){PX.icat=t.value;PX.conf=null;const p=cur();if(p){refresh(p);const g=document.querySelector("[data-pp=givecat]");if(g){g.disabled=PX.icat==="all";g.classList.remove("warn");g.textContent="Give all in category"}}}
+ else if(t.dataset.pf==="bundle")PX.bundle=t.value;
+ else if(t.dataset.pi){const p=cur();if(t.checked)PX.sel.add(t.dataset.pi);else PX.sel.delete(t.dataset.pi);if(p)refresh(p,false)}});
+})();
+</script>
 <script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
 </body>
 </html>
