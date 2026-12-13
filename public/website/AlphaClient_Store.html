@@ -392,7 +392,7 @@ function shut(){$("modal").classList.remove("show");cur=null}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove("show"),2200)}
 async function buy(ids,price,label){const ok=T?await call("purchase",{id:ids.length>1?BUNDLE.id:ids[0]}):true;
  if(!ok){toast("Purchase failed. Check your balance and try again.");return false}
- S.bal-=price;PUR.unshift({player:S.user,itemId:ids[0],name:label,cat:(byId(ids[0])||{}).cat,price,at:new Date().toISOString()});ids.forEach(id=>S.owned.add(id));toast(label+" bought");return true}
+ S.bal-=price;PUR.unshift({player:S.user,itemId:ids[0],name:label,cat:(byId(ids[0])||{}).cat,price,at:new Date().toISOString()});ids.forEach(id=>S.owned.add(id));await refreshAlphaLevel();toast(label+" bought");return true}
 async function buyBundle(){try{await buy(BUNDLE.items.filter(id=>!S.owned.has(id)),BUNDLE.price,BUNDLE.name)}catch(e){toast("No connection to the launcher.")}draw()}
 $("mbuy").onclick=async()=>{const i=cur,s=slot(i);$("mbuy").disabled=true;
  try{if(!S.owned.has(i.id))await buy([i.id],eff(i),i.name)}
@@ -776,7 +776,7 @@ function bundlesHtml(){const L=bundles().filter(b=>bVis(b)&&b.id!==BUNDLE.id);if
   <div class="buyrow"><button class="btn" data-bb="${b.id}" ${own||S.bal<p?"disabled":""}>${own?"Owned":"Buy"}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}${full>p?` <span class="old">${n(full)}</span>`:""}</span>${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}).join("")}</div>`}
 async function buyB(id){const b=bundles().find(x=>x.id===id);if(!b)return;const p=bPrice(b),ids=b.items.filter(x=>byId(x)&&!S.owned.has(x));if(!ids.length||S.bal<p)return;
  try{const ok=T?await call("purchase",{id:b.id}):true;if(!ok){toast("Purchase failed. Check your balance and try again.");return}
-  S.bal-=p;PUR.unshift({player:S.user,itemId:b.id,name:b.name,cat:"bundles",price:p,at:new Date().toISOString()});ids.forEach(x=>S.owned.add(x));toast(b.name+" bought")}
+  S.bal-=p;PUR.unshift({player:S.user,itemId:b.id,name:b.name,cat:"bundles",price:p,at:new Date().toISOString()});ids.forEach(x=>S.owned.add(x));await refreshAlphaLevel();toast(b.name+" bought")}
  catch(e){toast("No connection to the launcher.")}draw()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-bb]");if(b&&!b.disabled)buyB(b.dataset.bb)});
 function bundlesBody(){const L=bundles();
@@ -880,7 +880,7 @@ $("mgift").onclick=()=>{if(!cur)return;$("gmn").textContent=cur.name;$("gm").cla
 $("gno").onclick=()=>$("gm").classList.remove("show");
 $("gok").onclick=async()=>{const to=$("gin").value.trim(),i=cur;if(!to||!i)return;const p=eff(i);if(S.bal<p){toast("Not enough coins for this gift.");return}
  try{if(T){const r=await call("gift_item",{itemId:i.id,to});if(!r||!r.ok){toast(r&&r.message||"Gift failed. Check the Alpha Account name and try again.");return}if(r.balance!=null)S.bal=r.balance}else S.bal-=p;
-  PUR.unshift({player:S.user,itemId:i.id,name:i.name+" (gift to "+to+")",cat:i.cat,price:p,at:new Date().toISOString()});$("gm").classList.remove("show");$("gin").value="";toast("Gift sent to "+to)}
+  PUR.unshift({player:S.user,itemId:i.id,name:i.name+" (gift to "+to+")",cat:i.cat,price:p,at:new Date().toISOString()});await refreshAlphaLevel();$("gm").classList.remove("show");$("gin").value="";toast("Gift sent to "+to)}
  catch(e){toast("No connection to the launcher.")}if(cur)fillBuy();draw()};
 $("gin").onkeydown=e=>{if(e.key==="Enter")$("gok").click()};
 /* ===== Admin extras: Insights, Economy, Pricing, Drops, Audit, Changes, Export ===== */
@@ -1903,7 +1903,7 @@ function reveal(b,it,back){try{ntfPush(S.user,"win","Mystery box opened",`${b.na
 async function openBox(id){const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))return;
  if(typeof ZPREV!=="undefined"&&ZPREV){toast("Preview only. Exit preview to do this.");return}
  if(BXC!==id){BXC=id;draw();return}BXC=null;const p=+b.price||0;if(S.bal<p||!pool(b).length){draw();return}
- try{let it,back=0;if(T){const r=await call("open_box",{id:b.id});if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();return}if(r.balance!=null)S.bal=r.balance;if(r.owned)S.owned=new Set(r.owned);it=byId(r.item);back=+r.refund||0;BKL=0}
+ try{let it,back=0;if(T){const r=await call("open_box",{id:b.id});if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();return}if(r.balance!=null)S.bal=r.balance;if(r.owned)S.owned=new Set(r.owned);it=byId(r.item);back=+r.refund||0;BKL=0;await refreshAlphaLevel()}
   else{it=pick(b);const dup=S.owned.has(it.id);back=dup?Math.round(p*dupPct(b)/100):0;S.bal+=back-p;S.owned.add(it.id);
    if(back)BK.ledger.unshift({id:"l"+Date.now().toString(36),at:new Date().toISOString(),by:"Mystery box",reason:"Duplicate refund: "+it.name+" ("+b.name+")",amount:back,total:back,recipients:[S.user],mode:"refund",pool:"one",count:1,per:back})}
   if(it){PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+it.name+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});reveal(b,it,back)}}
@@ -1977,7 +1977,7 @@ $("gok").onclick=async()=>{const to=$("gin").value.trim(),i=cur,o=GO();if(!to||!
  if(!GC){GC=true;$("gok").textContent="Confirm: "+n(p)+" coins to "+to;return}GC=false;$("gok").textContent="Send gift";
  const message=o.msg?$("gmsg").value.trim().slice(0,120):"";
  try{if(T){const r=await call("gift_item",{itemId:i.id,to,message});if(!r||!r.ok){toast(r&&r.message||"Gift failed. Check the Alpha Account name and try again.");return}if(r.balance!=null)S.bal=r.balance}else S.bal-=p;
-  PUR.unshift({player:S.user,itemId:i.id,name:i.name+" (gift to "+to+")",cat:i.cat,price:p,at:new Date().toISOString()});
+  PUR.unshift({player:S.user,itemId:i.id,name:i.name+" (gift to "+to+")",cat:i.cat,price:p,at:new Date().toISOString()});await refreshAlphaLevel();
   if(!FR.some(f=>f.toLowerCase()===to.toLowerCase())){FR=[to,...FR].slice(0,12);pSave("alphaclient_friends",FR)}
   $("gm").classList.remove("show");$("gin").value="";toast("Gift sent to "+to)}
  catch(err){toast("No connection to the launcher.")}if(cur)fillBuy();draw()};
