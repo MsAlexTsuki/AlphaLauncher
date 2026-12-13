@@ -577,7 +577,7 @@ $("main").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!
  if(a==="sub"){aTab=k;editId=null;delId=null;ED=null;RDRAFT=null;BED=null;EVED=null;VRES=null;
   if(k==="versions"&&T&&!VRL){VRL=1;call("admin_list_versions").then(r=>{if(r)VERS=r;admin()}).catch(()=>toast("Failed to load versions."))}
   if(["players","economy","export","bank","customers"].includes(k)&&T&&!PLL){PLL=1;call("admin_list_players").then(r=>{if(r)PL=r;admin()}).catch(()=>toast("Failed to load players."))}
-  if(["stats","history","insights","economy","export","audit","bank","customers","wreport","goals","inbox"].includes(k)&&T&&!PUL){PUL=1;call("admin_list_purchases").then(r=>{if(r)PUR=r;admin()}).catch(()=>toast("Failed to load purchases."))}
+  if(["stats","history","insights","economy","export","audit","customers","wreport","goals","inbox"].includes(k)&&T&&!PUL){PUL=1;call("admin_list_purchases").then(r=>{if(r)PUR=r;admin()}).catch(()=>toast("Failed to load purchases."))}if(k==="bank"&&T)refreshBankState(true).catch(()=>toast("Failed to refresh Bank data."));
   if((k==="staff"||k==="ranks")&&T&&!STL){STL=1;call("admin_list_staff").then(r=>{if(r)STAFF=r.map(x=>x&&x.role==="designer"?{...x,role:"developer",perms:[...XROLES.developer[1]]}:x);admin()}).catch(()=>toast("Failed to load staff."))}
   if(k==="integrations"&&T&&!INTL){INTL=1;call("admin_get_integrations").then(r=>{if(r)INT=Object.assign(INT,r);admin()}).catch(()=>toast("Failed to load integrations."))}
   if(["log","team","wreport","access"].includes(k)&&T&&!LGL){LGL=1;call("admin_list_logs").then(r=>{if(r)LOG=r;admin()}).catch(()=>toast("Failed to load activity log."))}
@@ -1150,6 +1150,13 @@ $("main").addEventListener("input",e=>{const t=e.target,k=t.dataset.bk;if(tab!==
 function xBankPill(){const el=$("bankPill");if(!el)return;const on=S.admin&&S.founder;el.style.display=on?"":"none";if(!on)return;
  if(T&&!BKL){BKL=1;call("admin_bank_state").then(r=>{if(r)BK=r;xBankPill()}).catch(()=>{})}
  $("bankBal").textContent=n(bankInfo().balance)}
+let BKRefreshBusy=false;
+async function refreshBankState(render=false){if(!T||!S.founder||BKRefreshBusy)return;BKRefreshBusy=true;
+ try{const [state,purchases]=await Promise.all([call("admin_bank_state").catch(()=>null),call("admin_list_purchases").catch(()=>null)]);
+  if(state)BK=state;if(Array.isArray(purchases))PUR=purchases;xBankPill();
+  if(render&&tab==="admin"&&aTab==="bank")admin();
+ }finally{BKRefreshBusy=false}}
+if(T)setInterval(()=>{if(tab==="admin"&&aTab==="bank"&&S.founder)refreshBankState(true).catch(()=>{})},15000);
 $("bankPill").onclick=()=>{$("adminBtn").click();const s=document.querySelector("[data-a=sub][data-k=bank]");if(s)s.click()};
 xBankPill();
 
