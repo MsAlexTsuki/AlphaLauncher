@@ -2164,7 +2164,49 @@ const A=[["🛒","First purchase","Buy any item",()=>[PUR.filter(p=>p.player===S
 ["🎁","Full bundle","Own every item of a bundle",()=>[bundles().some(b=>b.items.length&&b.items.every(id=>S.owned.has(id)))?1:0,1]],
 ["♥","Wishlister","Put 3 items on your wishlist",()=>[typeof PW!=="undefined"?PW.length:0,3]]];
 const done=()=>A.filter(a=>{const[v,t]=a[3]();return v>=t}).map(a=>a[1]);
-function check(){const had=pLoad("alphaclient_ach",null),now=done();pSave("alphaclient_ach",now);if(!Array.isArray(had))return;const nw=now.filter(x=>!had.includes(x));if(nw.length)toast("🏆 Achievement unlocked: "+nw.join(", "))}
+let achCloudReady=false,achCloudBusy=false,achCloudClient=null;
+async function check(){
+ const now=done();
+ if(!achCloudReady&&!achCloudBusy){
+  achCloudBusy=true;
+  try{
+   const sb=await getVaultStoreClient();
+   if(sb){
+    const {data:{user},error:authError}=await sb.auth.getUser();
+    if(!authError&&user){
+     achCloudClient=sb;
+     const {data:row,error}=await sb.from("alpha_store_achievements").select("achievements").eq("user_id",user.id).maybeSingle();
+     if(!error){
+      const local=pLoad("alphaclient_ach",[]);
+      if(row&&Array.isArray(row.achievements)){pSave("alphaclient_ach",row.achievements);achCloudReady=true}
+      else{
+       const seed=Array.isArray(local)?local:[];
+       const {error:saveError}=await sb.from("alpha_store_achievements").upsert({user_id:user.id,achievements:seed,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+       if(!saveError){pSave("alphaclient_ach",seed);achCloudReady=true}
+      }
+     }
+    }
+   }
+  }catch(e){console.warn("Achievement cloud sync failed:",e)}
+  finally{achCloudBusy=false}
+  if(!achCloudReady)return;
+ }
+ if(!achCloudReady){
+  const had=pLoad("alphaclient_ach",null);pSave("alphaclient_ach",now);
+  if(Array.isArray(had)){const nw=now.filter(x=>!had.includes(x));if(nw.length)toast("🏆 Achievement unlocked: "+nw.join(", "))}
+  return;
+ }
+ const had=pLoad("alphaclient_ach",[]),nw=now.filter(x=>!had.includes(x));
+ if(!nw.length)return;
+ const merged=[...had,...nw];pSave("alphaclient_ach",merged);
+ try{
+  const {data:{user},error:authError}=await achCloudClient.auth.getUser();
+  if(authError||!user)throw authError||new Error("No authenticated Alpha account.");
+  const {error}=await achCloudClient.from("alpha_store_achievements").upsert({user_id:user.id,achievements:merged,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(error)throw error;
+  toast("🏆 Achievement unlocked: "+nw.join(", "));
+ }catch(e){pSave("alphaclient_ach",had);console.warn("Achievement cloud save failed:",e)}
+}
 const code=()=>"ALPHA-LOOK:"+Object.values(S.eq||{}).filter(byId).join(",");
 function panels(){const d=done(),own=mine().length;
  const ach=A.map(a=>{const[v,t]=a[3](),ok=v>=t,pc=Math.min(100,Math.round(v/t*100));return `<div class="ach ${ok?"done":""}"><span class="ic">${a[0]}</span><b>${a[1]}${ok?" ✓":""}</b><small>${a[2]}${ok?"":" · "+n(Math.min(v,t))+" / "+n(t)}</small>${ok?"":`<div class="meter" style="grid-column:2"><i style="width:${pc}%"></i></div>`}</div>`}).join("");
