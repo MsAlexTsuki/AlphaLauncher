@@ -1484,6 +1484,29 @@ const D=864e5,DAYN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
  none=t=>`<p class="empty" style="margin:10px 0 0">${t}</p>`,
  grp=(L,key)=>{const o={};L.forEach(p=>{const k=key(p);if(k==null)return;const t=o[k]||(o[k]={c:0,v:0});t.c++;t.v+=+p.price||0});return Object.entries(o).sort((a,b)=>b[1].v-a[1].v)},
  ld=(flag,set,cmd,fn)=>{if(T&&!flag()){set();call(cmd).then(r=>{if(r){fn(r);admin()}}).catch(()=>{})}};
+let dashLoadPending=false;
+function loadDashboardData(){
+ if(!T||dashLoadPending)return;
+ const jobs=[
+  {ready:()=>PUL,set:()=>PUL=1,cmd:"admin_list_purchases",apply:r=>PUR=r},
+  {ready:()=>PLL,set:()=>PLL=1,cmd:"admin_list_players",apply:r=>PL=r},
+  {ready:()=>CDL,set:()=>CDL=1,cmd:"admin_list_codes",apply:r=>CODES=r},
+  {ready:()=>STL,set:()=>STL=1,cmd:"admin_list_staff",apply:r=>STAFF=r},
+  {ready:()=>LGL,set:()=>LGL=1,cmd:"admin_list_logs",apply:r=>LOG=r},
+  {ready:()=>VRL,set:()=>VRL=1,cmd:"admin_list_versions",apply:r=>VERS=r}
+ ].filter(job=>!job.ready());
+ if(!jobs.length)return;
+ dashLoadPending=true;
+ jobs.forEach(job=>job.set());
+ Promise.allSettled(jobs.map(job=>call(job.cmd))).then(results=>{
+  let changed=false;
+  results.forEach((result,index)=>{
+   if(result.status==="fulfilled"&&result.value){jobs[index].apply(result.value);changed=true}
+  });
+  dashLoadPending=false;
+  if(changed&&tab==="admin"&&aTab==="dash")admin();
+ });
+}
 function stats(){
  const sod=new Date();sod.setHours(0,0,0,0);
  const from=new Date(sod.getTime()-(ZDR-1)*D),pfrom=new Date(from.getTime()-ZDR*D),w7=new Date(sod.getTime()-6*D);
@@ -1496,8 +1519,7 @@ const dl=(a,b,u)=>b?`${a>=b?"▲":"▼"} ${Math.round(Math.abs(a-b)/b*100)}% vs 
 function summary(){const s=stats();return[`AlphaClient store summary (last ${ZDR} days)`,`Revenue: ${n(s.rev)} coins (${dl(s.rev,s.prevRev)})`,`Orders: ${s.cur.length}`,`Average order: ${n(s.aov)} coins`,`Unique buyers: ${s.buyers.size} (${s.newB} new)`,`Refunds: ${s.rf.length} (${s.refRate}%)`,`Items in store: ${I.filter(vis).length}`,`Coins in circulation: ${n(PL.reduce((a,p)=>a+(+p.balance||0),0))}`].join("\n")}
 const base=dashBody;
 dashBody=function(){
- ld(()=>PUL,()=>PUL=1,"admin_list_purchases",r=>PUR=r);ld(()=>PLL,()=>PLL=1,"admin_list_players",r=>PL=r);ld(()=>CDL,()=>CDL=1,"admin_list_codes",r=>CODES=r);
- ld(()=>STL,()=>STL=1,"admin_list_staff",r=>STAFF=r);ld(()=>LGL,()=>LGL=1,"admin_list_logs",r=>LOG=r);ld(()=>VRL,()=>VRL=1,"admin_list_versions",r=>VERS=r);
+ loadDashboardData();
  const s=stats(),{cur,prv,rev,prevRev}=s,now=Date.now(),vi=I.filter(vis),circ=PL.reduce((a,p)=>a+(+p.balance||0),0);
  const soldIds=new Set(cur.map(p=>p.itemId)),dead=vi.filter(i=>!soldIds.has(i.id)).sort((a,b)=>b.price-a.price);
  /* trend */
