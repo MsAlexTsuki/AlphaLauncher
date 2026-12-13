@@ -1675,7 +1675,7 @@ async function fetchAsset(path) {
 function rowToDoc(r, u) {
   const fav = u && u.fav, owned = u && u.owned;
   return { name: r.name, collection: r.collection || '', rank: r.rank, status: r.status, tags: r.tags || [], notes: r.notes || '',
-    fav: !!fav, owned: !!owned, assetId: r.asset_path, w: r.w, h: r.h, added: r.added };
+    fav: !!fav, owned: !!owned, assetId: r.asset_path, frames: Array.isArray(r.frames) ? r.frames : null, ms: r.frame_ms ?? 50, w: r.w, h: r.h, added: r.added };
 }
 function cosmeticCapeDocs() {
   return COSMETIC_CAPES.map(item => {
@@ -1684,7 +1684,7 @@ function cosmeticCapeDocs() {
   });
 }
 function patchToRow(p) {
-  const m = { name: 'name', collection: 'collection', rank: 'rank', status: 'status', tags: 'tags', notes: 'notes', assetId: 'asset_path', w: 'w', h: 'h', added: 'added' };
+  const m = { name: 'name', collection: 'collection', rank: 'rank', status: 'status', tags: 'tags', notes: 'notes', assetId: 'asset_path', frames: 'frames', ms: 'frame_ms', w: 'w', h: 'h', added: 'added' };
   const out = {}; for (const [k, v] of Object.entries(p)) if (m[k]) out[m[k]] = v; return out;
 }
 async function getLauncherSupabase() {
