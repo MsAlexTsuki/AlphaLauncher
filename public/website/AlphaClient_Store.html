@@ -430,11 +430,11 @@ async function syncVaultStoreItems(includeApproved=false,options={}){
    let id=row.store_item_id||("cape_vault_"+String(row.id).toLowerCase().replace(/[^a-z0-9_-]+/g,"_").replace(/^_+|_+$/g,""));
    if(byId(id)&&!byId(id).vaultCapeId)id="cape_vault_"+String(row.id).toLowerCase().replace(/[^a-z0-9_-]+/g,"_").replace(/^_+|_+$/g,"");
    item=byId(id);
-   if(!item){item={id,cat:"capes",name:row.name,rar:"common",price:500,desc:"Cape from the AlphaClient Cape Vault.",cape:["#444466","#111122","#ffc740"],hidden:row.status!=="Live",isnew:true,until:null,stock:null,from:"cape-vault",vaultCapeId:row.id};I.push(item);added++}
+   if(!item){item={id,cat:"capes",name:row.name,rar:"common",price:500,desc:"Cape from the AlphaClient Cape Vault.",cape:["#444466","#111122","#ffc740"],hidden:row.status!=="Live",isnew:true,until:null,stock:null,vaultCapeId:row.id};I.push(item);added++}
   }
   if(!item)continue;
-  const oldName=item.name,oldHidden=!!item.hidden,oldFrames=Number(item.frames)||1;
-  item.name=row.name;item.vaultCapeId=row.id;item.from="cape-vault";item.hidden=row.status!=="Live";
+  const oldName=item.name,oldHidden=!!item.hidden,oldFrames=Number(item.frames)||1,oldFrom=item.from;
+  item.name=row.name;item.vaultCapeId=row.id;if(item.from==="cape-vault")delete item.from;item.hidden=row.status!=="Live";
   item.frameMs=Math.max(1,Number(row.frame_ms)||50);
   const framePaths=Array.isArray(row.frames)?row.frames.filter(p=>typeof p==="string"&&p):[];
   const paths=framePaths.length?framePaths:[row.asset_path].filter(Boolean);
@@ -445,7 +445,7 @@ async function syncVaultStoreItems(includeApproved=false,options={}){
   item.fps=Math.max(1,Math.min(30,Math.round(1000/item.frameMs)));
   item.cape=item.cape||["#444466","#111122","#ffc740"];
   texFor(item);
-  if(oldName!==item.name||oldHidden!==!!item.hidden||oldFrames!==(Number(item.frames)||1))updated++;
+  if(oldName!==item.name||oldHidden!==!!item.hidden||oldFrames!==(Number(item.frames)||1)||oldFrom!==item.from)updated++;
   if(includeApproved&&row.store_item_id!==item.id)unsaved=true;
  }
  if(added||updated){if(includeApproved)unsaved=true;if(tab==="admin"&&aTab==="items")admin();else if(tab!=="admin")draw()}
