@@ -4917,7 +4917,7 @@ M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.n7f;if(!
    admin();return}
   const v=e.target.closest("[data-vote]");
   if(v&&tab==="profile"){const id=v.dataset.vote,c=CFG.vote;if(!c||(c.end&&Date.now()>=c.end)||data(c.round).mine)return;
-   try{if(T){const r=await call("cast_vote",{round:c.round,optionId:id});if(!r)throw 0;cache[c.round]=r}else{const all=load(),d=data(c.round);d.mine=id;d.counts[id]=(d.counts[id]||0)+1;all[c.round]=d;localStorage.setItem("ac_vote",JSON.stringify(all))}toast("Vote saved.")}catch(x){toast("Voting failed. Please try again.")}draw()}},true);
+   try{if(T){const r=await call("cast_vote",{round:c.round,optionId:id});if(!r||r.ok===false)throw 0;cache[c.round]=r}else{const all=load(),d=data(c.round);d.mine=id;d.counts[id]=(d.counts[id]||0)+1;all[c.round]=d;localStorage.setItem("ac_vote",JSON.stringify(all))}toast("Vote saved.")}catch(x){toast("Voting failed. Please try again.")}draw()}},true);
 })();
 </script>
 <script id="missions-collection">
