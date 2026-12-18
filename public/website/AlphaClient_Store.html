@@ -1106,8 +1106,10 @@ $("main").addEventListener("input",e=>{if(tab!=="admin")return;const t=e.target;
    In the demo the Bank is worked out from the purchase list and the ledger lives in this session only. */
 S.founder=!T;
 let BK={ledger:[]},BKL=0,BKF={mode:"draw",amt:100,cnt:3,pool:"all",days:30,who:"",why:""},BKW=null,BKC=0;
-function bankInfo(){if(T&&BK.balance!=null)return BK;
- const col=PUR.filter(p=>!p.refunded).reduce((s,p)=>s+p.price,0),dist=BK.ledger.reduce((s,l)=>s+l.total,0);return{collected:col,distributed:dist,balance:col-dist,ledger:BK.ledger}}
+function bankInfo(){
+ const dist=BK.ledger.filter(l=>l.mode!=="mint").reduce((s,l)=>s+(+l.total||0),0),minted=BK.ledger.filter(l=>l.mode==="mint").reduce((s,l)=>s+(+l.amount||0),0);
+ if(T&&BK.balance!=null)return{...BK,distributed:dist,minted};
+ const col=PUR.filter(p=>!p.refunded).reduce((s,p)=>s+p.price,0);return{collected:col,distributed:dist,minted,balance:col+minted-dist,ledger:BK.ledger}}
 function bankPool(){if(BKF.pool!=="buyers")return PL;const from=Date.now()-Math.max(1,BKF.days)*864e5,names=new Set(PUR.filter(p=>!p.refunded&&new Date(p.at).getTime()>=from).map(p=>p.player));return PL.filter(p=>names.has(p.username))}
 function bankRecipients(){if(BKF.mode==="one"){const p=PL.find(x=>x.id===BKF.who)||PL[0];return p?[p]:[]}if(BKF.mode==="split")return bankPool();return BKW||[]}
 function bankPer(){const R=bankRecipients();if(BKF.mode==="split")return R.length?Math.floor(BKF.amt/R.length):0;return Math.max(0,Math.round(+BKF.amt||0))}
