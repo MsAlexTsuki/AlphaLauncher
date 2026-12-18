@@ -331,7 +331,7 @@ const byId=id=>I.find(i=>i.id===id),SKIN=makeSkin();
 const T=window.__TAURI__&&(window.__TAURI__.core||window.__TAURI__.tauri),call=(c,a)=>T?T.invoke(c,a):Promise.resolve(null);
 /* Account-scoped purchase history returned by get_store_state; never reuse the admin-wide PUR list on player profiles. */
 let MY_PUR=[];
-const myPurchases=()=>T?MY_PUR:PUR.filter(x=>x.player===S.user);
+const myPurchases=()=>T?MY_PUR:myPurchases();
 /* admin: komt uit get_store_state (is_admin). In de demo staat hij aan zodat je de knop ziet. */
 const S={bal:0,owned:new Set(),eq:{},user:"AlphaPlayer",admin:!T,streak:0,claimed:false};
 let tab="shop",cur=null;
@@ -1898,7 +1898,7 @@ function boxHtml(){return `<div class="panel" style="display:flex;align-items:ce
 const _d=draw;draw=function(){_d.apply(this,arguments);const f=F(),M=$("main"),q=$("q").value.trim(),closed=xMaintOn()&&!S.admin;
  if(f.receipts&&!closed){const b=document.createElement("button");b.dataset.t="receipts";b.textContent="Receipts";if(tab==="receipts")b.className="on";$("tabs").appendChild(b)}
  if(tab==="admin"||q||closed)return;
- if(tab==="receipts"){const L=PUR.filter(p=>p.player===S.user);
+ if(tab==="receipts"){const L=myPurchases();
   M.innerHTML=`<div class="sec"><h2>Receipts</h2><span>${L.length} purchases</span></div>${f.tiers?tierCard():""}<div class="tbl" style="margin-top:14px">${L.map(p=>`<div class="tr" style="grid-template-columns:130px 1fr auto"><span>${fmtD(p.at)}</span><b>${esc(p.name||xname(p.itemId))}</b><span>${p.refunded?"Refunded · ":""}${n(p.price)} coins</span></div>`).join("")||"<p class='empty' style='padding:16px'>No purchases yet.</p>"}</div>`;return}
  if(tab==="mine"){if(f.tiers)M.insertAdjacentHTML("afterbegin",tierCard());return}
  if(tab!=="shop")return;
@@ -2050,7 +2050,7 @@ if(CFG.gifting===undefined)CFG.gifting=true;
 const GO=()=>CFG.giftOpt=Object.assign({msg:true,max:5,no:["ranks"]},CFG.giftOpt||{});
 XCFG.giftOpt="Gift settings";
 const giftable=i=>!GO().no.includes(i.cat);
-const sentToday=()=>PUR.filter(p=>p.player===S.user&&/\(gift to /.test(p.name||"")&&new Date(p.at).toDateString()===new Date().toDateString()).length;
+const sentToday=()=>myPurchases().filter(p=>/\(gift to /.test(p.name||"")&&new Date(p.at).toDateString()===new Date().toDateString()).length;
 let FR=pLoad("alphaclient_friends",[]);if(!Array.isArray(FR))FR=[];let GIFTS=[],GC=false;
 const mark=()=>{unsaved=true;const p=document.querySelector("[data-a=publish]");if(p){p.disabled=false;p.textContent="Publish changes"}};
 /* gift dialog extras */
@@ -2357,7 +2357,7 @@ const TT=[[0,"Newcomer"],[2,"Collector"],[4,"Veteran"],[7,"Legend"]];
 let CF=null;
 const tg=(k,t,d)=>`<label class="tg"><span>${t}<small>${d}</small></span><input type="checkbox" data-pp="${k}" ${P()[k]?"checked":""}></label>`;
 const BADGE={"First purchase":"🛒","Collector":"🎒","Hoarder":"📦","Big spender":"💰","Whale":"💎","Legendary find":"🔥","Mythic find":"👑","Full bundle":"🎁","Wishlister":"♥"},AVS=["🙂","😎","🦊","🐉","⚔️","👑","🔥","🧊"],COLS=["#3b82f6","#ef4444","#10b981","#f59e0b","#8b5cf6","#ec4899"];
-const gifts=()=>PUR.filter(x=>x.player===S.user&&/\(gift to /.test(x.name||"")),ownd=()=>I.filter(i=>S.owned.has(i.id));
+const gifts=()=>myPurchases().filter(x=>/\(gift to /.test(x.name||"")),ownd=()=>I.filter(i=>S.owned.has(i.id));
 function titles(k){const o=ownd(),L=TT.filter(x=>k>=x[0]).map(x=>x[1]);if(gifts().length)L.push("Gift Giver");if(o.some(i=>i.rar==="mythic"))L.push("Mythic Hunter");if(myPurchases().filter(x=>!x.refunded).reduce((a,x)=>a+(+x.price||0),0)>=5000)L.push("Big Spender");return L}
 function card2(p,nm,k){const T=titles(k),ti=T.includes(p.title)?p.title:T.filter(x=>TT.some(y=>y[1]===x)).pop(),ach=pLoad("alphaclient_ach",[]),bd=(Array.isArray(ach)?ach:[]).map(a=>BADGE[a]).filter(Boolean),o=ownd(),all=I.filter(vis),sh=(p.show||[]).map(byId).filter(i=>i&&S.owned.has(i.id));
  return `<div class="panel" style="margin-bottom:6px"><div class="pcard"><div class="av" style="background:${p.col||"var(--acc)"}">${p.av||esc(nm[0].toUpperCase())}</div><div><b style="font-size:1.25rem">${esc(nm)}</b><small>Alpha Account: ${esc(S.user||"–")}</small><small>${ti} · ${k} achievements</small><small>${o.length} items · ${all.length?Math.round(o.length/all.length*100):0}% collected</small></div></div>${p.bio?`<p style="margin:12px 0 0">${esc(p.bio)}</p>`:""}${bd.length?`<div class="pbd">${bd.map(b=>`<span>${b}</span>`).join("")}</div>`:""}${sh.length?`<div class="psh">${sh.map(i=>`<div style="background:var(--${i.rar})"><b>${esc(i.name)}</b><small>${RN[i.rar]}</small></div>`).join("")}</div>`:""}</div>`}
@@ -4936,7 +4936,7 @@ M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.n7f;if(!
  const CF=()=>CFG.missions||{},ML=()=>CFG.mlist||(CFG.mlist=SEED.map(m=>{const o=CF()[m.id]||{};return {...m,r:o.r==null?m.r:+o.r,on:o.on!==false}})),on=m=>m.on!==false,rb=m=>+m.r||0,rw=m=>Math.round(rb(m)*(window.xMult?xMult():1));
  const mon=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d};
  const per=m=>m.d==="day"?new Date().toDateString():mon().toDateString(),since=m=>m.d==="day"?new Date(new Date().setHours(0,0,0,0)):mon();
- const mine=m=>PUR.filter(p=>p.player===S.user&&!p.refunded&&new Date(p.at)>=since(m));
+ const mine=m=>myPurchases().filter(p=>!p.refunded&&new Date(p.at)>=since(m));
  const prog=m=>{const L=mine(m),nb=L.filter(x=>x.cat!=="boxes");return m.type==="box"?L.length-nb.length:m.type==="gift"?L.filter(x=>/\(gift to /.test(x.name||"")).length:m.type==="spend"?L.reduce((s,x)=>s+(+x.price||0),0):nb.length};
  const got=()=>pLoad("alphaclient_missions",{});
  function panel(){const g=got(),L=ML().filter(on);if(!L.length)return "";
