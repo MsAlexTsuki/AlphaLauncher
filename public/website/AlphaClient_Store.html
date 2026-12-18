@@ -699,7 +699,7 @@ let PUR=(()=>{const r=rnd(42),pl=["Steve_PvP","xAlex","HCF_King","Kitmap_Pro","N
  return out.sort((a,b)=>b.at.localeCompare(a.at))})(),PUL=0,PER=7;
 /* Account-scoped purchase history; never use the admin-wide sales list for player profiles. */
 let MY_PUR=[];
-const myPurchases=()=>T?MY_PUR:myPurchases();
+const myPurchases=()=>T?MY_PUR:PUR.filter(x=>x.player===S.user);
 function statsBody(){const from=PER?Date.now()-PER*864e5:0,L=PUR.filter(p=>new Date(p.at).getTime()>=from&&!p.refunded),tot=L.reduce((s,p)=>s+p.price,0),buyers=new Set(L.map(p=>p.player)).size;
  const days=PER||30,bins=Array.from({length:days},(_,j)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(days-1-j));return{d,v:0}});
  L.forEach(p=>{const t=new Date(p.at);t.setHours(0,0,0,0);const b=bins.find(x=>x.d.getTime()===t.getTime());if(b)b.v+=p.price});const mx=Math.max(1,...bins.map(b=>b.v));
