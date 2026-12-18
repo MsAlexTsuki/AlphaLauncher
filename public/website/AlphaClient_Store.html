@@ -2185,7 +2185,7 @@ const rars=()=>Object.keys(RN);
 const _g=grid;grid=list=>_g(PRAR?list.filter(i=>i.rar===PRAR):list);
 const mine=()=>I.filter(i=>S.owned.has(i.id)),spent=()=>myPurchases().filter(p=>!p.refunded).reduce((a,p)=>a+(+p.price||0),0);
 const has=r=>mine().some(i=>i.rar===r);
-const A=[["🛒","First purchase","Buy any item",()=>[PUR.filter(p=>p.player===S.user).length,1]],
+const A=[["🛒","First purchase","Buy any item",()=>[myPurchases().length,1]],
 ["🎒","Collector","Own 5 items",()=>[mine().length,5]],["📦","Hoarder","Own 15 items",()=>[mine().length,15]],
 ["💰","Big spender","Spend 5,000 coins",()=>[spent(),5000]],["💎","Whale","Spend 25,000 coins",()=>[spent(),25000]],
 ["🔥","Legendary find","Own a Legendary item",()=>[has("legendary")?1:0,1]],["👑","Mythic find","Own a Mythic item",()=>[has("mythic")?1:0,1]],
@@ -3874,7 +3874,7 @@ playersBody=function(){const p=cur(),bal=PL.reduce((s,x)=>s+x.balance,0),it=PL.r
  ${p?detail(p):`<p class="lab" style="margin:0 0 14px">Pick a player below to manage their coins and items.</p>`}<div id="pxtable">${tableHtml()}</div>`};
 /* ---------- actions ---------- */
 async function run(fn){const _t=toast,r=rs();toast=t=>_t(r&&/ (for|to|from) /.test(t)&&!/^Limit/.test(t)?t+" ("+r+")":t);try{return await fn()}finally{toast=_t}}
-async function sync(p){if(p.username!==S.user)return;if(T){try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned)}}catch(e){}}else{S.bal=p.balance;S.owned=new Set(p.owned)}}
+async function sync(p){if(p.username!==S.user)return;if(T){try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);if(Array.isArray(s.purchases))MY_PUR=s.purchases}}catch(e){}}else{S.bal=p.balance;S.owned=new Set(p.owned)}}
 function note(p,title,text){if(!PX.notify||!window.ntfPush)return;try{ntfPush(p.username,"gift",title,text)}catch(e){}}
 const _pa=playerAct;
 playerAct=async function(a,k){const p=cur();if(!p)return;const el=document.querySelector("#f [name=amt]");if(el)PX.amt=Math.max(0,Math.round(+el.value||0));PX.conf=null;
