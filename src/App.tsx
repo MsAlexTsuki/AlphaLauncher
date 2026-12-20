@@ -305,10 +305,10 @@ function LauncherApp() {
         .catch((storeError) => console.warn("Could not sync Alpha Account authentication with the Store:", storeError));
       void invoke("set_alphaclient_auth_session", {
         alphaAccountSession: data.session ? {
-          accessToken: session.access_token,
-          expiresAt: session.expires_at ?? 0,
-          userId: session.user.id,
-          email: session.user.email ?? null,
+          accessToken: data.session.access_token,
+          expiresAt: data.session.expires_at ?? 0,
+          userId: data.session.user.id,
+          email: data.session.user.email ?? null,
           alphaName: null,
         } : null,
       }).catch((sessionError) => console.warn("Could not sync Alpha Account authentication with AlphaClient:", sessionError));
