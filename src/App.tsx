@@ -968,9 +968,20 @@ console.error("Developer permission check failed:", errorMessage);
         setIsUpdatingClient(false);
       }
 
+      const { data: alphaAuthData, error: alphaAuthError } = await supabase.auth.getSession();
+      if (alphaAuthError) throw alphaAuthError;
+      const alphaAccountSession = alphaAuthData.session
+        ? {
+            refreshToken: alphaAuthData.session.refresh_token,
+            userId: alphaAuthData.session.user.id,
+            email: alphaAuthData.session.user.email ?? null,
+            alphaName: alphaAccountName ?? null,
+          }
+        : null;
+
       const message = await invoke<string>(
         partnerServer ? "launch_partner_server" : "launch_alphaclient",
-        { savedAccounts },
+        { savedAccounts, alphaAccountSession },
       );
       const launchedVersion = updateInfo?.update_available
         ? updateInfo.latest_version
