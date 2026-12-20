@@ -182,7 +182,8 @@ struct AccountSwitchRequest {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AlphaAccountSession {
-    refresh_token: String,
+    access_token: String,
+    expires_at: u64,
     user_id: String,
     email: Option<String>,
     alpha_name: Option<String>,
@@ -255,6 +256,24 @@ struct RecordingStudioStatus {
     update_available: bool,
 }
 
+
+static ALPHA_ACCOUNT_SESSION: OnceLock<
+    Mutex<Option<AlphaAccountSession>>
+> = OnceLock::new();
+
+fn alpha_account_session_state() -> &'static Mutex<Option<AlphaAccountSession>> {
+    ALPHA_ACCOUNT_SESSION.get_or_init(|| Mutex::new(None))
+}
+
+#[tauri::command]
+fn set_alphaclient_auth_session(
+    alpha_account_session: Option<AlphaAccountSession>,
+) -> Result<(), String> {
+    *alpha_account_session_state().lock()
+        .map_err(|_| "Could not update AlphaClient authentication state.".to_string())? =
+        alpha_account_session;
+    Ok(())
+}
 
 static MICROSOFT_ACCOUNT: OnceLock<
     Mutex<Option<MicrosoftAccount>>
@@ -831,18 +850,10 @@ fn create_account_switch_listener() -> Result<(TcpListener, u16, String), String
     Ok((listener, port, random_string(64)))
 }
 
-fn serve_account_switch_requests(
-    listener: TcpListener,
-    secret: String,
-    alpha_account_session: Option<AlphaAccountSession>,
-) {
+fn serve_account_switch_requests(listener: TcpListener, secret: String) {
     while minecraft_process_is_running() {
         match listener.accept() {
-            Ok((stream, _)) => handle_account_switch_connection(
-                stream,
-                &secret,
-                alpha_account_session.as_ref(),
-            ),
+            Ok((stream, _)) => handle_account_switch_connection(stream, &secret),
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(200));
             }
@@ -851,11 +862,7 @@ fn serve_account_switch_requests(
     }
 }
 
-fn handle_account_switch_connection(
-    mut stream: TcpStream,
-    secret: &str,
-    alpha_account_session: Option<&AlphaAccountSession>,
-) {
+fn handle_account_switch_connection(mut stream: TcpStream, secret: &str) {
     let result = (|| -> Result<String, String> {
         stream.set_read_timeout(Some(Duration::from_secs(15)))
             .map_err(|error| format!("Could not configure the account bridge request: {}", error))?;
@@ -906,7 +913,10 @@ fn handle_account_switch_connection(
             if request.secret != secret {
                 return Err("The Alpha Account session request was not authorized.".to_string());
             }
-            return serde_json::to_string(&alpha_account_session)
+            let session = alpha_account_session_state().lock()
+                .map_err(|_| "Could not access Alpha Account authentication state.".to_string())?
+                .clone();
+            return serde_json::to_string(&session)
                 .map_err(|error| format!("Could not serialize the Alpha Account session: {}", error));
         }
 
@@ -6123,12 +6133,11 @@ async fn launch_alphaclient_for_server(
             track_minecraft_process(child)?;
             stream_minecraft_output(stdout, app.clone(), "stdout");
             stream_minecraft_output(stderr, app.clone(), "stderr");
+            *alpha_account_session_state().lock()
+                .map_err(|_| "Could not initialize AlphaClient authentication state.".to_string())? =
+                alpha_account_session;
             std::thread::spawn(move || {
-                serve_account_switch_requests(
-                    account_switch_listener,
-                    account_switch_secret,
-                    alpha_account_session,
-                );
+                serve_account_switch_requests(account_switch_listener, account_switch_secret);
             });
 
             Ok(
@@ -7000,6 +7009,7 @@ pub fn run()
                 restore_microsoft_session,
                 get_minecraft_process_status,
                 set_store_auth_token,
+                set_alphaclient_auth_session,
                 get_store_state,
                 get_alpha_level_overview,
                 purchase,
