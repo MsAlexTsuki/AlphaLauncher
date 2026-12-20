@@ -303,6 +303,15 @@ function LauncherApp() {
       if (disposed || error || authEventReceived) return;
       void invoke("set_store_auth_token", { accessToken: data.session?.access_token ?? null })
         .catch((storeError) => console.warn("Could not sync Alpha Account authentication with the Store:", storeError));
+      void invoke("set_alphaclient_auth_session", {
+        alphaAccountSession: data.session ? {
+          accessToken: session.access_token,
+          expiresAt: session.expires_at ?? 0,
+          userId: session.user.id,
+          email: session.user.email ?? null,
+          alphaName: null,
+        } : null,
+      }).catch((sessionError) => console.warn("Could not sync Alpha Account authentication with AlphaClient:", sessionError));
     }).catch((sessionError) => console.warn("Could not read the Alpha Account session for the Store:", sessionError));
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -310,6 +319,15 @@ function LauncherApp() {
       setAlphaAccountUser(session?.user ?? null);
       void invoke("set_store_auth_token", { accessToken: session?.access_token ?? null })
         .catch((storeError) => console.warn("Could not sync Alpha Account authentication with the Store:", storeError));
+      void invoke("set_alphaclient_auth_session", {
+        alphaAccountSession: session ? {
+          accessToken: session.access_token,
+          expiresAt: session.expires_at ?? 0,
+          userId: session.user.id,
+          email: session.user.email ?? null,
+          alphaName: null,
+        } : null,
+      }).catch((sessionError) => console.warn("Could not sync Alpha Account authentication with AlphaClient:", sessionError));
     });
 
     return () => { disposed = true; subscription.unsubscribe(); };
@@ -972,7 +990,8 @@ console.error("Developer permission check failed:", errorMessage);
       if (alphaAuthError) throw alphaAuthError;
       const alphaAccountSession = alphaAuthData.session
         ? {
-            refreshToken: alphaAuthData.session.refresh_token,
+            accessToken: alphaAuthData.session.access_token,
+            expiresAt: alphaAuthData.session.expires_at ?? 0,
             userId: alphaAuthData.session.user.id,
             email: alphaAuthData.session.user.email ?? null,
             alphaName: alphaAccountName ?? null,
