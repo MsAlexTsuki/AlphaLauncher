@@ -179,6 +179,20 @@ struct AccountSwitchRequest {
     email: String,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AlphaAccountSession {
+    refresh_token: String,
+    user_id: String,
+    email: Option<String>,
+    alpha_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AlphaSessionBridgeRequest {
+    secret: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AccountSwitchResponse {
@@ -817,10 +831,18 @@ fn create_account_switch_listener() -> Result<(TcpListener, u16, String), String
     Ok((listener, port, random_string(64)))
 }
 
-fn serve_account_switch_requests(listener: TcpListener, secret: String) {
+fn serve_account_switch_requests(
+    listener: TcpListener,
+    secret: String,
+    alpha_account_session: Option<AlphaAccountSession>,
+) {
     while minecraft_process_is_running() {
         match listener.accept() {
-            Ok((stream, _)) => handle_account_switch_connection(stream, &secret),
+            Ok((stream, _)) => handle_account_switch_connection(
+                stream,
+                &secret,
+                alpha_account_session.as_ref(),
+            ),
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(200));
             }
@@ -829,19 +851,25 @@ fn serve_account_switch_requests(listener: TcpListener, secret: String) {
     }
 }
 
-fn handle_account_switch_connection(mut stream: TcpStream, secret: &str) {
-    let result = (|| -> Result<AccountSwitchResponse, String> {
+fn handle_account_switch_connection(
+    mut stream: TcpStream,
+    secret: &str,
+    alpha_account_session: Option<&AlphaAccountSession>,
+) {
+    let result = (|| -> Result<String, String> {
         stream.set_read_timeout(Some(Duration::from_secs(15)))
-            .map_err(|error| format!("Could not configure the account-switch request: {}", error))?;
+            .map_err(|error| format!("Could not configure the account bridge request: {}", error))?;
         let cloned = stream.try_clone()
-            .map_err(|error| format!("Could not read the account-switch request: {}", error))?;
+            .map_err(|error| format!("Could not read the account bridge request: {}", error))?;
         let mut reader = BufReader::new(cloned);
 
         let mut request_line = String::new();
         reader.read_line(&mut request_line)
-            .map_err(|error| format!("Could not read the account-switch request: {}", error))?;
-        if !request_line.starts_with("POST /switch-account ") {
-            return Err("Unsupported account-switch request.".to_string());
+            .map_err(|error| format!("Could not read the account bridge request: {}", error))?;
+        let is_alpha_session_request = request_line.starts_with("POST /alpha-session ");
+        let is_account_switch_request = request_line.starts_with("POST /switch-account ");
+        if !is_alpha_session_request && !is_account_switch_request {
+            return Err("Unsupported account bridge request.".to_string());
         }
 
         let mut content_length = None;
@@ -849,10 +877,10 @@ fn handle_account_switch_connection(mut stream: TcpStream, secret: &str) {
         loop {
             let mut header = String::new();
             let count = reader.read_line(&mut header)
-                .map_err(|error| format!("Could not read account-switch headers: {}", error))?;
+                .map_err(|error| format!("Could not read account bridge headers: {}", error))?;
             header_bytes += count;
             if header_bytes > 8192 {
-                return Err("Account-switch request headers are too large.".to_string());
+                return Err("Account bridge request headers are too large.".to_string());
             }
             if count == 0 || header == "\r\n" || header == "\n" {
                 break;
@@ -864,51 +892,52 @@ fn handle_account_switch_connection(mut stream: TcpStream, secret: &str) {
             }
         }
 
-        let length = content_length.ok_or_else(|| "Account-switch request is missing its content length.".to_string())?;
+        let length = content_length.ok_or_else(|| "Account bridge request is missing its content length.".to_string())?;
         if length == 0 || length > 4096 {
-            return Err("Account-switch request body has an invalid size.".to_string());
+            return Err("Account bridge request body has an invalid size.".to_string());
         }
-
         let mut body = vec![0u8; length];
         reader.read_exact(&mut body)
-            .map_err(|error| format!("Could not read account-switch request body: {}", error))?;
+            .map_err(|error| format!("Could not read account bridge request body: {}", error))?;
+
+        if is_alpha_session_request {
+            let request: AlphaSessionBridgeRequest = serde_json::from_slice(&body)
+                .map_err(|_| "Alpha Account session request was not valid JSON.".to_string())?;
+            if request.secret != secret {
+                return Err("The Alpha Account session request was not authorized.".to_string());
+            }
+            return serde_json::to_string(&alpha_account_session)
+                .map_err(|error| format!("Could not serialize the Alpha Account session: {}", error));
+        }
+
         let request: AccountSwitchRequest = serde_json::from_slice(&body)
             .map_err(|_| "Account-switch request was not valid JSON.".to_string())?;
-
         if request.secret != secret {
             return Err("The account-switch request was not authorized.".to_string());
         }
-
         let email = request.email.trim();
         if email.is_empty() || email.len() > 320 {
             return Err("Select a valid saved Microsoft account.".to_string());
         }
-
         let account = perform_microsoft_login(Some(email.to_string()), true)?;
         let access_token = minecraft_access_token_state().lock()
             .map_err(|_| "Could not access the new Minecraft session.".to_string())?
             .clone()
             .ok_or_else(|| "Microsoft authentication did not return a Minecraft session token.".to_string())?;
-
-        Ok(AccountSwitchResponse {
+        let response = AccountSwitchResponse {
             name: account.name,
             email: account.email,
             uuid: account.uuid,
             access_token,
-        })
+        };
+        serde_json::to_string(&response)
+            .map_err(|error| format!("Could not serialize the account-switch response: {}", error))
     })();
 
     let (status, response_body) = match result {
-        Ok(response) => (
-            "200 OK",
-            serde_json::to_string(&response).unwrap_or_else(|_| "{}".to_string())
-        ),
-        Err(error) => (
-            "400 Bad Request",
-            serde_json::json!({ "error": error }).to_string()
-        ),
+        Ok(response_body) => ("200 OK", response_body),
+        Err(error) => ("400 Bad Request", serde_json::json!({ "error": error }).to_string()),
     };
-
     let response = format!(
         "HTTP/1.1 {}\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
         status,
@@ -5784,23 +5813,26 @@ fn greet(
 async fn launch_alphaclient(
     app: tauri::AppHandle,
     saved_accounts: Vec<MicrosoftAccount>,
+    alpha_account_session: Option<AlphaAccountSession>,
 ) -> Result<String, String> {
-    launch_alphaclient_for_server(app, None, saved_accounts).await
+    launch_alphaclient_for_server(app, None, saved_accounts, alpha_account_session).await
 }
 
 #[tauri::command]
 async fn launch_partner_server(
     app: tauri::AppHandle,
     saved_accounts: Vec<MicrosoftAccount>,
+    alpha_account_session: Option<AlphaAccountSession>,
 ) -> Result<String, String> {
     // Start at the Minecraft main menu; let the player choose when to join Alpha.rip.
-    launch_alphaclient_for_server(app, None, saved_accounts).await
+    launch_alphaclient_for_server(app, None, saved_accounts, alpha_account_session).await
 }
 
 async fn launch_alphaclient_for_server(
     app: tauri::AppHandle,
     server: Option<String>,
-    saved_accounts: Vec<MicrosoftAccount>
+    saved_accounts: Vec<MicrosoftAccount>,
+    alpha_account_session: Option<AlphaAccountSession>
 )
     -> Result<String, String>
 {
@@ -6092,7 +6124,11 @@ async fn launch_alphaclient_for_server(
             stream_minecraft_output(stdout, app.clone(), "stdout");
             stream_minecraft_output(stderr, app.clone(), "stderr");
             std::thread::spawn(move || {
-                serve_account_switch_requests(account_switch_listener, account_switch_secret);
+                serve_account_switch_requests(
+                    account_switch_listener,
+                    account_switch_secret,
+                    alpha_account_session,
+                );
             });
 
             Ok(
