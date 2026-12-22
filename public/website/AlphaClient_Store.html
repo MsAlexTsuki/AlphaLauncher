@@ -600,7 +600,7 @@ $("main").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!
 const KF={ra:["Right arm",-180,90],raz:["Right arm sideways",-90,90],la:["Left arm",-180,90],laz:["Left arm sideways",-90,90],rl:["Right leg",-60,60],ll:["Left leg",-60,60],h:["Head nod",-45,45],s:["Spin",-360,360],y:["Jump",0,6]};
 const P0={ra:0,raz:0,la:0,laz:0,rl:0,ll:0,h:0,s:0,y:0},K=o=>({...P0,...o});
 const PRESETS={
- Wave:{dur:1.2,keys:[K({ra:-165,raz:-15}),K({ra:-165,raz:20,h:-5}),K({ra:-165,raz:-15})]},
+ Wave:{dur:2.4,keys:[K(),K({raz:125}),K({raz:148}),K({raz:105}),K({raz:148}),K({raz:105}),K({raz:148}),K({raz:110}),K({raz:60}),K()]},
  Cheer:{dur:.9,keys:[K({ra:-170,la:-170}),K({ra:-175,la:-175,raz:-10,laz:10,y:2.5,h:-15}),K({ra:-170,la:-170})]},
  Dance:{dur:1.2,keys:[K({ra:-90,rl:15,ll:-15,s:-15}),K({la:-90,rl:-15,ll:15,s:15,y:1}),K({ra:-90,rl:15,ll:-15,s:-15})]},
  Bow:{dur:2,keys:[K(),K({h:40,ra:25,la:25}),K({h:40,ra:25,la:25}),K()]},
