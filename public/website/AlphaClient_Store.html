@@ -4718,7 +4718,7 @@ const st=document.createElement("style");
 st.textContent=".n5c{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}.n5c h3{margin:0;font-size:1rem}.n5c p{margin:0;color:var(--muted);font-size:.85rem}.n5g{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:12px}.n5big{font-size:1.6rem;font-weight:800}.n5n{display:flex;flex-wrap:wrap;gap:4px}.n5n span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:.78rem}.n5s{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:700;border:1px solid var(--line)}.n5s.hi{color:#ff9a9a;border-color:#ff4f4f66;background:#ff4f4f1a}.n5s.wa{color:#ffd080;border-color:#f59e0b66;background:#f59e0b1a}.n5s.ok{color:#7ee2b8;border-color:#10b98166;background:#10b9811a}.n5t{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:.78rem}.n5i{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.n5i .kb{padding:3px 9px;font-size:.78rem}.n5bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.n5bar i{display:block;height:100%;background:var(--acc)}.n5pos{color:#7ee2b8}.n5neg{color:#ff9a9a}";
 document.head.appendChild(st);
 
-const N5={seg:{amt:250,idle:14,rich:2000,confirm:null},hl:{days:30,f:"all"},rf:{item:"",days:0,hide:true,confirm:0},csv:{inp:"",prev:null},sim:{cat:"all",rar:"all",pct:20,days:7,lift:0,end:null}};
+const N5={seg:{amt:250,idle:14,rich:2000,confirm:null},hl:{days:30,f:"all"},rf:{item:"",days:0,hide:true,confirm:0},csv:{inp:"",prev:null},sim:{cat:"all",rar:"all",pct:20,days:7,lift:0,end:null,pmin:0,pmax:0,tgt:"all",skip:false,t1:10,t2:20,t3:30,t4:40,undo:null}};
 const DAY=864e5,mk=()=>{unsaved=true},prev=()=>typeof ZPREV!=="undefined"&&ZPREV,lim=()=>CFG.limits||{};
 const num=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v||0)));
 const nameOf=p=>p.name||(byId(p.itemId)||{}).name||p.itemId;
@@ -4851,7 +4851,25 @@ function csvBody(){const c=N5.csv,p=c.prev,short=v=>{v=String(v);return esc(v.le
 
 /* ---------- 5. Sale simulator (Promotions) ---------- */
 const loc=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
-function simMatch(){const s=N5.sim;return I.filter(i=>(s.cat==="all"||i.cat===s.cat)&&(s.rar==="all"||i.rar===s.rar)&&!i.hidden)}
+function simGroups(){need();const now=Date.now(),rv={},g={};live().filter(p=>now-new Date(p.at).getTime()<30*DAY).forEach(p=>{rv[p.itemId]=(rv[p.itemId]||0)+p.price});
+ const sold=I.filter(i=>!i.hidden&&rv[i.id]).sort((a,b)=>rv[b.id]-rv[a.id]),ix={};sold.forEach((i,j)=>ix[i.id]=j);const nb=Math.max(1,Math.ceil(sold.length*.2)),half=Math.ceil(sold.length/2);
+ I.forEach(i=>{g[i.id]=!rv[i.id]?"never":ix[i.id]<nb?"best":ix[i.id]<half?"mid":"slow"});return g}
+function simBase(){const s=N5.sim;return I.filter(i=>!i.hidden&&(s.cat==="all"||i.cat===s.cat)&&(s.rar==="all"||i.rar===s.rar)&&(!s.pmin||i.price>=s.pmin)&&(!s.pmax||i.price<=s.pmax)&&(!s.skip||!(i.sale>0)))}
+function simExtra(m,pct,base,lift){const s=N5.sim,gg=simGroups(),bs=simBase(),cn={best:0,mid:0,slow:0,never:0};bs.forEach(i=>cn[gg[i.id]]++);
+ const onSale=m.filter(i=>i.sale>0).length,tier=(k,l)=>`<label>${l} (${cn[k]} items)<input type="number" min="0" max="90" data-n5f="sim|${k==="best"?"t1":k==="mid"?"t2":k==="slow"?"t3":"t4"}" value="${s[k==="best"?"t1":k==="mid"?"t2":k==="slow"?"t3":"t4"]}"></label>`;
+ return `<div class="two" style="margin-top:14px"><div class="panel"><span class="lab">Preview of new prices</span>${m.slice(0,8).map(i=>`<div class="lr"><span>${esc(i.name)}${i.sale>0?` <small style="color:var(--muted)">(now ${i.sale}% off)</small>`:""}</span><span>${n(i.price)} → ≈${n(Math.round(i.price*(1-pct/100)))}</span></div>`).join("")||"<p class='empty'>No items match.</p>"}${m.length>8?`<p class="lab" style="margin-top:8px">+${m.length-8} more items</p>`:""}</div>
+ <div class="panel"><span class="lab">Discount ladder at +${lift}% extra sales</span>${[5,10,15,20,25,30,40,50].map(p=>{const be=p/(100-p)*100,pr=base*(1-p/100)*(1+lift/100),d=pr-base;return `<div class="lr" ${p===pct?'style="font-weight:700"':""}><span>${p}% off · needs +${Math.ceil(be)}%</span><span class="${d>=0?"n5pos":"n5neg"}">${n(Math.round(pr))} (${d>=0?"+":"−"}${n(Math.abs(Math.round(d)))})</span></div>`}).join("")}</div></div>
+ <div class="sec" style="margin-top:22px"><h2>Smart tiers</h2><span>A different discount per sales group, last 30 days</span></div>
+ <div class="form">${tier("best","Bestsellers % (top 20%)")}${tier("mid","Average sellers %")}${tier("slow","Slow sellers %")}${tier("never","Never sold %")}
+ <div class="full fa"><span class="lab" style="margin-right:auto">Applies to ${bs.length} items (category, rarity and price filters above, not the item group). 0 means no sale.</span><button class="btn" data-n5="sxtier" ${bs.length?"":"disabled"}>Apply smart tiers</button></div></div>
+ <div class="form" style="margin-top:14px"><div class="full fa"><span class="lab" style="margin-right:auto">${onSale} of the ${m.length} selected items are on sale now</span><button class="btn ghost" data-n5="sxend" ${onSale?"":"disabled"}>End sale on ${onSale} items</button><button class="btn ghost" data-n5="sxundo" ${s.undo?"":"disabled"}>Undo last sale change</button></div></div>`}
+function simAct(a){const s=N5.sim,L=lim(),snap=()=>{s.undo={sales:I.map(i=>[i.id,i.sale]),end:CFG.saleEnd}};
+ if(a==="sxundo"){if(!s.undo)return;const m=new Map(s.undo.sales);I.forEach(i=>{if(m.has(i.id)){const v=m.get(i.id);if(v>0)i.sale=v;else delete i.sale}});if(s.undo.end)CFG.saleEnd=s.undo.end;else delete CFG.saleEnd;s.undo=null;mk();toast("Last sale change undone");admin();return}
+ if(a==="sxend"){const m=simMatch().filter(i=>i.sale>0);if(!m.length)return;snap();m.forEach(i=>delete i.sale);mk();toast(`Sale removed from ${m.length} items`);admin();return}
+ if(a==="sxtier"){const g=simGroups(),T={best:s.t1,mid:s.t2,slow:s.t3,never:s.t4},mx=Math.max(...Object.values(T).map(v=>+v||0)),m=simBase();if(!m.length)return;
+  if(!S.founder&&L.sale&&mx>L.sale){toast("Limit reached: admins can set sales up to "+L.sale+"% only.");return}
+  snap();m.forEach(i=>{const v=num(T[g[i.id]],0,90);if(v>0)i.sale=v;else delete i.sale});if(s.end)CFG.saleEnd=loc(new Date(Date.now()+num(s.days,1,90)*DAY));mk();toast(`Tiered sale set on ${m.length} items`);admin()}}
+function simMatch(){const s=N5.sim,g=s.tgt==="all"?null:simGroups();return simBase().filter(i=>!g||g[i.id]===s.tgt)}
 function simBody(){need();const s=N5.sim;if(s.end===null)s.end=!CFG.saleEnd;
  const m=simMatch(),ids=new Set(m.map(i=>i.id)),now=Date.now(),L=live().filter(p=>ids.has(p.itemId)&&now-new Date(p.at).getTime()<30*DAY),
  pct=num(s.pct,1,90),days=num(s.days,1,90),rev=L.reduce((a,p)=>a+p.price,0),base=rev/30*days,be=pct/(100-pct)*100,lift=Math.max(0,+s.lift||0),
@@ -4863,15 +4881,17 @@ function simBody(){need();const s=N5.sim;if(s.end===null)s.end=!CFG.saleEnd;
  <label>Discount %<input type="number" min="1" max="90" data-n5f="sim|pct" value="${pct}"></label><label>Sale length (days)<input type="number" min="1" max="90" data-n5f="sim|days" value="${days}"></label>
  <label>Expected extra sales (%)<input type="number" min="0" max="1000" data-n5f="sim|lift" value="${lift}"></label>
  <div class="full"><span class="lab">Quick lift presets</span><div class="n5i" style="margin-top:6px">${[0,25,50,100].map(v=>`<button type="button" class="kb ${lift===v?"on":""}" data-n5="slift" data-k="${v}">+${v}%</button>`).join("")}<button type="button" class="kb ${Math.round(be)===lift?"on":""}" data-n5="slift" data-k="${Math.ceil(be)}">Break-even (+${Math.ceil(be)}%)</button></div></div></div>
+ <div class="form"><label>Items to include<select data-n5f="sim|tgt">${[["all","All items"],["best","Bestsellers (top 20%)"],["mid","Average sellers"],["slow","Slow sellers"],["never","Never sold (30 days)"]].map(([v,l])=>`<option value="${v}" ${s.tgt===v?"selected":""}>${l}</option>`).join("")}</select></label><label>Price from<input type="number" min="0" data-n5f="sim|pmin" value="${s.pmin}"></label><label>Price to (0 = no limit)<input type="number" min="0" data-n5f="sim|pmax" value="${s.pmax}"></label><label class="ck"><input type="checkbox" data-n5f="sim|skip" ${s.skip?"checked":""}>Skip items already on sale</label></div>
  ${kpi([["Items in selection",m.length],["Sold in 30 days",L.length+" · "+n(rev)+" coins"],["Baseline for "+days+" days",n(Math.round(base))+" coins"],["Break-even extra sales","+"+be.toFixed(0)+"%"],["Projected at +"+lift+"%",n(Math.round(proj))+" coins"],["Difference",`<i style="font-style:normal" class="${dif>=0?"n5pos":"n5neg"}">${dif>=0?"+":"−"}${n(Math.abs(Math.round(dif)))} coins</i>`]])}
  <div class="two" style="margin-top:14px"><div class="panel"><span class="lab">Scenarios at ${pct}% off</span>${sc.map(o=>`<div class="lr"><span>+${o.x}% extra sales</span><span class="${o.p>=base?"n5pos":"n5neg"}">${n(Math.round(o.p))} coins (${o.p>=base?"+":"−"}${n(Math.abs(Math.round(o.p-base)))})</span></div>`).join("")}</div>
  <div class="panel"><span class="lab">Top sellers in this selection</span>${tops.map((o,j)=>`<div class="lr"><span>${j+1}. ${esc((byId(o.id)||{}).name||o.id)}</span><span>${o.c}× · ${n(o.v)}</span></div>`).join("")||"<p class='empty'>No sales in the last 30 days.</p>"}${never?`<p class="lab" style="margin-top:8px">${never} items sold nothing in 30 days, so a sale on those costs nothing.</p>`:""}</div></div>
+ ${simExtra(m,pct,base,lift)}
  <div class="form" style="margin-top:14px"><label class="ck full"><input type="checkbox" data-n5f="sim|end" ${s.end?"checked":""}>Also set the sale end date to ${days} days from now${CFG.saleEnd&&s.end?" (replaces the current end date)":""}</label>
  <div class="full fa"><span class="lab" style="margin-right:auto">Sets a ${pct}% sale on ${m.length} items</span><button class="btn" data-n5="sapply" ${m.length?"":"disabled"}>Apply sale</button></div></div>
  <p class="lab" style="margin-top:12px">Break-even is the extra sales you need before a discount earns as many coins as the normal price: ${pct}% off needs ${be.toFixed(0)}% more sales. The projection assumes the next ${days} days sell like the last 30. Hidden items are left out.</p>`}
 function simApply(){const s=N5.sim,m=simMatch(),pct=num(s.pct,1,90),days=num(s.days,1,90),l=lim();if(!m.length)return;
  if(!S.founder&&l.sale&&pct>l.sale){toast("Limit reached: admins can set sales up to "+l.sale+"% only.");return}
- m.forEach(i=>i.sale=pct);if(s.end)CFG.saleEnd=loc(new Date(Date.now()+days*DAY));mk();toast(`Sale of ${pct}% set on ${m.length} items`+(s.end?` for ${days} days`:""));admin()}
+ s.undo={sales:I.map(i=>[i.id,i.sale]),end:CFG.saleEnd};m.forEach(i=>i.sale=pct);if(s.end)CFG.saleEnd=loc(new Date(Date.now()+days*DAY));mk();toast(`Sale of ${pct}% set on ${m.length} items`+(s.end?` for ${days} days`:""));admin()}
 
 add("segments","Segments",3,segBody);add("health","Item health",1,healthBody);add("refunds","Refund center",3,refundsBody);add("csv","CSV editor",1,csvBody);add("simulate","Sale simulator",2,simBody);
 
@@ -4888,6 +4908,7 @@ M.addEventListener("click",e=>{const b=e.target.closest("[data-n5]");if(!b||tab!
  if(a==="cprev"){N5.csv.prev=csvPreview();admin();return}
  if(a==="capply"){csvApply();return}
  if(a==="slift"){N5.sim.lift=+k||0;admin();return}
+ if(a.startsWith("sx")){simAct(a);return}
  if(a==="sapply"){simApply();return}});
 let md=false,pend=false;
 addEventListener("mousedown",()=>{md=true},true);
@@ -5317,6 +5338,102 @@ M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.n7f;if(!
 .blta{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit;font-size:.85rem;resize:vertical}
 @media (max-width:520px){.blform{grid-template-columns:1fr 1fr}.blform .bls,.blform .blck{grid-column:1/-1}.blbar{grid-template-columns:1fr 1fr}.blbar button:only-child{grid-column:1/-1}.blpanel{padding:14px}}
 </style>
-<script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
+<script id="admin-sim">
+/* ===== Sim (founder only): fake players and purchases to preview a busy store. Nothing is sent to the server and nothing is saved. ===== */
+(function(){
+const DAY=864e5,isF=()=>!!S.founder||!T,num=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v||0)));
+const SM={on:false,backup:null,cfg:{players:300,days:14,act:1,whale:3,refund:3,bundle:15,curve:"launch",seed:42},ms:0,order:[],stock:{},
+ live:{run:false,rate:3,timer:null,sales:0,coins:0,declined:0,sold:0,feed:[]},rush:{item:"",buyers:300,stock:50,funds:80,dup:5,win:60,res:null},perf:null};
+const PRE={launch:{players:300,days:2,act:1.4,whale:4,refund:4,bundle:25,curve:"launch"},week:{players:200,days:7,act:1.1,whale:3,refund:3,bundle:20,curve:"launch"},month:{players:600,days:30,act:1,whale:3,refund:3,bundle:15,curve:"steady"},big:{players:2000,days:60,act:.8,whale:2,refund:2,bundle:12,curve:"growth"}};
+const RF={common:1,rare:.7,epic:.45,legendary:.25,mythic:.12},HW=[1,1,1,1,1,1,2,3,4,5,5,6,7,7,7,8,9,11,13,14,14,12,8,4];
+const cp=(t,ok)=>{try{navigator.clipboard.writeText(t).then(()=>toast(ok),()=>toast("Copy failed."))}catch(e){toast("Copy failed.")}};
+const salePrice=i=>Math.max(1,Math.round(i.price*(i.sale>0?1-i.sale/100:1)));
+const pool=()=>I.filter(i=>!i.hidden&&i.price>0&&!i.vaultCapeId);
+function gen(){const c=SM.cfg,t0=performance.now(),r=rnd(Math.max(1,Math.round(c.seed)||1)),N=num(c.players,1,2000),D=num(c.days,1,90),now=Date.now(),start=now-D*DAY,items=pool();
+ if(items.length<2){toast("Add at least 2 visible items first.");return}
+ const w0=items.map(i=>{const rk=r()*items.length;return{i,w:Math.pow(rk+1,-.9)*(RF[i.rar]||.5)/(1+i.price/1500)*(i.sale>0?1+i.sale/50:1)}}).sort((a,b)=>b.w-a.w),W=w0.map(x=>x.w),ids=w0.map(x=>x.i);
+ let BL=[];try{BL=bundles().filter(bVis)}catch(e){}
+ const A=["Steve","Alex","Noah","Luna","Bram","Kitmap","HCF","Sky","Void","Frost","Ender","Pixel","Nova","Blaze","Mika","Finn","Zoe","Dex","Milo","Ruby"],B=["PvP","xX","1v1","Pro","King","Gamer","MC","YT","NL","Fan","Hero","Wolf","Fox","Tank"],used=new Set(),pk=a=>a[Math.floor(r()*a.length)];
+ const dw=[];for(let d=0;d<D;d++){const dow=new Date(start+d*DAY).getDay();dw.push((dow===0||dow===6?1.35:1)*(c.curve==="launch"&&d<2?1.6:1))}
+ const hsum=HW.reduce((a,b)=>a+b,0),hour=()=>{let u=r()*hsum;for(let h=0;h<24;h++){u-=HW[h];if(u<=0)return h}return 20};
+ const players=[],out=[],CAP=40000;
+ for(let k=0;k<N&&out.length<CAP;k++){let nm,tries=0;do{nm="Sim_"+pk(A)+(r()<.5?"_":"")+pk(B)+(r()<.6?Math.floor(r()*99):"")+(tries>3?k:"");tries++}while(used.has(nm));used.add(nm);
+  const u=r()*100,ty=u<c.whale?"whale":u<c.whale+22?"regular":"casual",lam=(ty==="whale"?10:ty==="regular"?3.5:.9)*c.act,
+   j=c.curve==="launch"?Math.floor(D*Math.pow(r(),2.2)):c.curve==="growth"?Math.floor(D*(1-Math.pow(r(),2.2))):Math.floor(r()*D),owned=[],wl=W.slice();
+  let np=ty==="casual"&&r()<.45?0:Math.max(0,Math.round(lam*(.3+r()*1.4)));
+  const buy=(it,price,day,hh,bun)=>{const at=new Date(start+day*DAY+hh*36e5+r()*36e5),rec={player:nm,itemId:it.id,name:it.name,cat:it.cat,price,at:at.toISOString(),sim:true};if(bun)rec.bundle=bun;if(r()*100<c.refund)rec.refunded=true;out.push(rec);if(!rec.refunded)owned.push(it.id);else owned.push(it.id)};
+  for(let q=0;q<np&&out.length<CAP;q++){let ws=0;for(const x of wl)ws+=x;if(ws<=0)break;
+   const dAvail=[];let dsum=0;for(let d=j;d<D;d++){const x=dw[d]*Math.exp(-(d-j)/Math.max(2,D/3));dAvail.push(x);dsum+=x}
+   let uu=r()*dsum,day=j;for(let d=0;d<dAvail.length;d++){uu-=dAvail[d];if(uu<=0){day=j+d;break}}const hh=hour();
+   const bs=BL.filter(b=>b.items.some(id=>byId(id)&&!owned.includes(id)));
+   if(bs.length&&r()*100<c.bundle){const b=pk(bs),its=b.items.map(byId).filter(x=>x&&!owned.includes(x.id)),full=its.reduce((s,x)=>s+x.price,0)||1,f=bPrice(b)/Math.max(1,bFull(b));its.forEach(x=>{buy(x,Math.max(1,Math.round(x.price*f)),day,hh,b.id);const ix=ids.indexOf(x);if(ix>=0)wl[ix]=0});continue}
+   let u2=r()*ws,ix=0;for(let m=0;m<wl.length;m++){u2-=wl[m];if(u2<=0){ix=m;break}}const it=ids[ix];wl[ix]=0;buy(it,salePrice(it),day,hh)}
+  const bal=ty==="whale"?2000+r()*18000:ty==="regular"?300+r()*2700:r()*800;
+  players.push({id:"sim_"+k,username:nm,balance:Math.round(bal),owned:[...new Set(owned)],sim:true,type:ty,joined:new Date(start+j*DAY).toISOString()})}
+ out.sort((a,b)=>b.at.localeCompare(a.at));
+ if(!SM.on)SM.backup={PUR,PL,PUL,PLL};PUL=1;PLL=1;PUR=out;PL=players;SM.on=true;SM.order=ids.map(x=>x.id);SM.stock={};items.forEach(i=>{if(+i.stock>0)SM.stock[i.id]=+i.stock});SM.ms=Math.round(performance.now()-t0);
+ const L=SM.live;L.sales=L.coins=L.declined=L.sold=0;L.feed=[];toast(`Simulation on: ${players.length} players, ${out.length} purchases`+(out.length>=CAP?" (capped)":""));admin()}
+function stop(){if(SM.live.timer){clearInterval(SM.live.timer);SM.live.timer=null}SM.live.run=false;if(SM.backup){PUR=SM.backup.PUR;PL=SM.backup.PL;PUL=SM.backup.PUL;PLL=SM.backup.PLL}SM.backup=null;SM.on=false;toast("Simulation off. Your real data is back.");admin()}
+function rep(){const L=PUR.filter(p=>!p.refunded),rf=PUR.filter(p=>p.refunded),rev=L.reduce((s,p)=>s+p.price,0),by={},it={},ct={},hr=Array(24).fill(0);
+ let t0=Infinity;PUR.forEach(p=>{t0=Math.min(t0,new Date(p.at).getTime())});if(!isFinite(t0))t0=Date.now();const nd=Math.max(1,Math.min(120,Math.ceil((Date.now()-t0)/DAY))),dy=Array(nd).fill(0);
+ L.forEach(p=>{by[p.player]=(by[p.player]||0)+p.price;const o=it[p.itemId]=it[p.itemId]||{n:p.name,u:0,v:0};o.u++;o.v+=p.price;ct[p.cat]=(ct[p.cat]||0)+p.price;const t=new Date(p.at);hr[t.getHours()]++;dy[Math.min(nd-1,Math.floor((t.getTime()-t0)/DAY))]+=p.price});
+ const cnt={};L.forEach(p=>cnt[p.player]=(cnt[p.player]||0)+1);const buyers=Object.keys(by).length,rep2=Object.values(cnt).filter(x=>x>=2).length,pv=Object.values(by).sort((a,b)=>b-a),top10=pv.slice(0,Math.max(1,Math.ceil(PL.length*.1))).reduce((a,b)=>a+b,0);
+ const tp=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5),ti=Object.values(it).sort((a,b)=>b.v-a.v).slice(0,8),pkH=hr.indexOf(Math.max(...hr)),pkD=dy.indexOf(Math.max(...dy));
+ return{L,rf,rev,buyers,rep2,top10,tp,ti,ct,hr,dy,nd,pkH,pkD,wal:PL.reduce((s,p)=>s+p.balance,0),rfv:rf.reduce((s,p)=>s+p.price,0)}}
+function bars(v,lab){const W=320,H=110,m=Math.max(1,...v),bw=(W-8)/v.length;return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto;display:block">${v.map((x,i)=>{const h=Math.round(x/m*(H-22));return `<rect x="${(4+i*bw+1).toFixed(1)}" y="${H-16-h}" width="${Math.max(1,bw-2).toFixed(1)}" height="${h}" rx="2" style="fill:var(--acc)"/>`}).join("")}${lab.map(([i,t])=>`<text x="${(4+i*bw+bw/2).toFixed(1)}" y="${H-3}" text-anchor="middle" style="fill:var(--muted);font-size:9px">${t}</text>`).join("")}</svg>`}
+function feedHtml(){const L=SM.live;return L.feed.map(p=>`<p class="blmeta" style="margin:0 0 4px"><b>${esc(p.player)}</b> bought ${esc(p.name)} · ${n(p.price)} coins</p>`).join("")||'<p class="blmeta">Start the live feed to watch purchases come in.</p>'}
+function liveK(){const L=SM.live;return `<span class="n5s ok">${L.sales} sales</span><span class="n5s">${n(L.coins)} coins</span><span class="n5s wa">${L.declined} no funds</span><span class="n5s hi">${L.sold} sold out</span>`}
+function tick(){if(!SM.on||!PL.length)return;const L=SM.live,its=pool();if(!its.length)return;
+ for(let k=0;k<L.rate;k++){const p=PL[Math.floor(Math.random()*PL.length)],ord=SM.order.map(byId).filter(i=>i&&!p.owned.includes(i.id));if(!ord.length)continue;const it=ord[Math.floor(Math.pow(Math.random(),1.8)*ord.length)];
+  if(SM.stock[it.id]===0){L.sold++;continue}const pr=salePrice(it);if(p.balance<pr){L.declined++;continue}
+  p.balance-=pr;p.owned.push(it.id);if(SM.stock[it.id]>0)SM.stock[it.id]--;const rec={player:p.username,itemId:it.id,name:it.name,cat:it.cat,price:pr,at:new Date().toISOString(),sim:true};PUR.unshift(rec);L.sales++;L.coins+=pr;L.feed.unshift(rec);if(L.feed.length>8)L.feed.pop()}
+ if(Math.random()<.08)PL.push({id:"sim_"+PL.length+"_"+Date.now().toString(36),username:"Sim_New"+Math.floor(Math.random()*9999),balance:Math.round(200+Math.random()*1300),owned:[],sim:true,type:"casual",joined:new Date().toISOString()});
+ if(PUR.length>60000)PUR.length=60000;
+ const f=document.getElementById("smfeed"),k=document.getElementById("smlk");if(f)f.innerHTML=feedHtml();if(k)k.innerHTML=liveK()}
+function rush(){const R=SM.rush,it=byId(R.item)||pool()[0];if(!it)return;const r=rnd(Math.max(1,Math.round(SM.cfg.seed)||1)+7);let stock=Math.max(0,Math.round(+R.stock)||0);const bs=[];
+ for(let i=0;i<num(R.buyers,1,5000);i++)bs.push({t:-Math.log(1-r()*.999)*(Math.max(1,+R.win)/3),f:r()*100<R.funds,d:r()*100<R.dup});bs.sort((a,b)=>a.t-b.t);
+ let bought=0,so=0,nf=0,dup=0,at=null,last=0;bs.forEach(b=>{if(!b.f){nf++;return}if(stock<=0){so++;return}stock--;bought++;last=b.t;if(b.d)dup++;if(stock===0)at=b.t});
+ const pr=salePrice(it);R.res={name:it.name,total:bs.length,bought,so,nf,dup,at,rev:bought*pr,pr,stock0:Math.round(+R.stock)||0}}
+function perf(){const out=[],t=(l,f)=>{const a=performance.now();let len=0;try{len=String(f()||"").length}catch(e){out.push([l,-1,0]);return}out.push([l,Math.round(performance.now()-a),Math.round(len/1024)])};
+ if(typeof statsBody==="function")t("Statistics page",()=>statsBody());if(typeof playersBody==="function")t("Players list",()=>playersBody());if(typeof economyBody==="function")t("Economy page",()=>economyBody());if(typeof insightsBody==="function")t("Insights page",()=>insightsBody());SM.perf={rows:out,pl:PL.length,pu:PUR.length}}
+function report(){const R=rep();return [`Simulation report (fake data)`,`Players: ${PL.length}, buyers: ${R.buyers}, purchases: ${R.L.length}, refunds: ${R.rf.length}`,`Revenue: ${n(R.rev)} coins, per player ${n(Math.round(R.rev/Math.max(1,PL.length)))}, per buyer ${n(Math.round(R.rev/Math.max(1,R.buyers)))}`,`Repeat buyers: ${R.buyers?Math.round(R.rep2/R.buyers*100):0}%, top 10% of players pay ${R.rev?Math.round(R.top10/R.rev*100):0}% of revenue`,`Busiest hour: ${R.pkH}:00, busiest day: day ${R.pkD+1} of ${R.nd}`,`Top items: `+R.ti.slice(0,5).map(x=>`${x.n} (${x.u}x)`).join(", ")].join("\n")}
+function body(){const c=SM.cfg,L=SM.live,R=SM.rush,pl=pool(),kpi=a=>`<div class="kpis" style="margin-top:12px">${a.map(([l,v])=>`<div class="kpi"><span>${l}</span><b>${v}</b></div>`).join("")}</div>`,inp=(g,k,l,x)=>`<label>${l}<input type="number" ${x||""} data-smf="${g}.${k}" value="${SM[g][k]}"></label>`,sel=(g,k,l,list)=>`<label>${l}<select data-smf="${g}.${k}">${list.map(([v,t])=>`<option value="${v}" ${String(SM[g][k])===String(v)?"selected":""}>${t}</option>`).join("")}</select></label>`,bt=(a,t,cl,x)=>`<button type="button" class="${cl||""}" data-smb="${a}" ${x||""}>${t}</button>`;
+ if(!R.item||!byId(R.item))R.item=(pl[0]||{}).id||"";
+ let h=`<div class="sec"><h2>Sim</h2><span>Founder only · ${SM.on?"simulation ON":"off"}</span></div>
+ <div class="blpanel" style="${SM.on?"border-color:#ff4f4f66;background:#ff4f4f14":""}"><h4>${SM.on?"Simulation is ON":"Preview a busy store"}</h4><p class="blmeta" style="margin:0">${SM.on?`Every player, purchase and statistic in the admin panel is now fake (${PL.length} players, ${PUR.length} purchases). Nothing is sent to your server and nothing is saved. Reloading the page also turns it off.`:`Creates fake players and purchases, so Statistics, Players, Economy, Customers, Insights, Performance and Bundle lab show how they look with real customers. Nothing is sent to your server and nothing is saved. Your real data comes back when you stop.`}</p><div class="blbar">${SM.on?bt("stop","Stop and restore real data","pri"):""}</div></div>
+ <div class="blpanel"><h4>Quick scenarios</h4><div class="blbar">${bt("p:launch","Launch day")}${bt("p:week","First week")}${bt("p:month","Normal month")}${bt("p:big","Big server (2000)")}</div></div>
+ <div class="blpanel"><h4>Settings</h4><div class="blform">${inp("cfg","players","Players","min=1 max=2000")}${inp("cfg","days","Days of history","min=1 max=90")}${inp("cfg","act","Activity (1 = normal)","min=0.1 max=5 step=0.1")}${inp("cfg","whale","Big spenders (%)","min=0 max=30")}${inp("cfg","refund","Refunds (%)","min=0 max=50")}${inp("cfg","bundle","Bundle purchases (%)","min=0 max=100")}${sel("cfg","curve","New players",[["launch","Launch spike"],["steady","Steady"],["growth","Growing"]])}${inp("cfg","seed","Seed (same seed = same data)")}</div><div class="blbar">${bt("gen",SM.on?"Generate again":"Generate fake data","pri")}</div>${SM.ms?`<p class="blmeta" style="margin:10px 0 0">Last run took ${SM.ms} ms.</p>`:""}</div>`;
+ if(SM.on){const Q=rep(),pc=x=>Q.rev?Math.round(x/Q.rev*100):0;
+  h+=`<div class="sec" style="margin-top:24px"><h2>Report</h2><span>Based on the fake data</span></div>${kpi([["Players",PL.length],["Buyers",Q.buyers+" ("+Math.round(Q.buyers/Math.max(1,PL.length)*100)+"%)"],["Purchases",Q.L.length],["Revenue",n(Q.rev)+" coins"],["Per player",n(Math.round(Q.rev/Math.max(1,PL.length)))],["Per buyer",n(Math.round(Q.rev/Math.max(1,Q.buyers)))],["Repeat buyers",(Q.buyers?Math.round(Q.rep2/Q.buyers*100):0)+"%"],["Refunded",Q.rf.length+" · "+n(Q.rfv)]])}
+  <div class="n5g" style="margin-top:12px"><div class="n5c blc"><div class="blh"><h3><span>Revenue per day</span></h3><span class="n5s">Peak day ${Q.pkD+1}</span></div>${bars(Q.dy,[[0,"Day 1"],[Math.floor(Q.nd/2),"Day "+(Math.floor(Q.nd/2)+1)],[Q.nd-1,"Today"]])}</div>
+  <div class="n5c blc"><div class="blh"><h3><span>Purchases per hour</span></h3><span class="n5s">Peak ${Q.pkH}:00</span></div>${bars(Q.hr,[[0,"0h"],[6,"6h"],[12,"12h"],[18,"18h"],[23,"23h"]])}</div>
+  <div class="n5c blc"><div class="blh"><h3><span>Top items</span></h3></div>${Q.ti.map((x,j)=>`<p class="blmeta" style="margin:0"><b>${j+1}. ${esc(x.n)}</b> · ${x.u}× · ${n(x.v)} coins (${pc(x.v)}%)</p>`).join("")}</div>
+  <div class="n5c blc"><div class="blh"><h3><span>Top spenders</span></h3><span class="n5s ${pc(Q.top10)>60?"wa":"ok"}">Top 10% = ${pc(Q.top10)}%</span></div>${Q.tp.map(([u,v],j)=>`<p class="blmeta" style="margin:0"><b>${j+1}. ${esc(u)}</b> · ${n(v)} coins</p>`).join("")}</div>
+  <div class="n5c blc"><div class="blh"><h3><span>Coins by category</span></h3></div>${Object.entries(Q.ct).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<p class="blmeta" style="margin:0"><b>${esc(CATS[k]||k)}</b> · ${n(v)} coins (${pc(v)}%)</p>`).join("")}</div>
+  <div class="n5c blc"><div class="blh"><h3><span>Economy</span></h3></div><p class="blmeta" style="margin:0">Coins in wallets: <b>${n(Q.wal)}</b></p><p class="blmeta" style="margin:0">Average per player: <b>${n(Math.round(Q.wal/Math.max(1,PL.length)))}</b></p><p class="blmeta" style="margin:0">Spent on items: <b>${n(Q.rev)}</b></p></div></div>
+  <div class="blbar">${bt("copy","Copy report as text")}</div>
+  <div class="sec" style="margin-top:24px"><h2>Live feed</h2><span>Purchases arriving in real time</span></div>
+  <div class="blpanel"><div class="blform">${sel("live","rate","Speed",[[1,"1 per second"],[3,"3 per second"],[10,"10 per second"],[30,"30 per second"]])}</div><div class="blbar">${bt("live",L.run?"Stop live feed":"Start live feed",L.run?"":"pri")}</div><div class="n5i" id="smlk" style="margin:12px 0 8px">${liveK()}</div><div id="smfeed">${feedHtml()}</div></div>`}
+ const rs=R.res;
+ h+=`<div class="sec" style="margin-top:24px"><h2>Rush test</h2><span>Many players buy the same item at once</span></div>
+ <div class="blpanel"><div class="blform"><label class="bls">Item<select data-smf="rush.item">${pl.map(i=>`<option value="${esc(i.id)}" ${R.item===i.id?"selected":""}>${esc(i.name)} (${n(salePrice(i))})</option>`).join("")}</select></label>${inp("rush","buyers","Players trying to buy","min=1 max=5000")}${inp("rush","stock","Stock available","min=0")}${inp("rush","funds","Have enough coins (%)","min=0 max=100")}${inp("rush","dup","Double clicks (%)","min=0 max=100")}${inp("rush","win","Rush lasts (seconds)","min=1")}</div><div class="blbar">${bt("rush","Run rush test","pri")}</div>
+ ${rs?`<div class="n5i" style="margin-top:12px"><span class="n5s ok">${rs.bought} bought</span><span class="n5s hi">${rs.so} sold out</span><span class="n5s wa">${rs.nf} no coins</span><span class="n5s">${rs.dup} double clicks</span></div><p class="blmeta" style="margin:10px 0 0"><b>${esc(rs.name)}</b>: ${rs.total} players, ${rs.stock0} in stock. ${rs.at!=null?`Sold out after ${rs.at.toFixed(1)} s.`:"It did not sell out."} Revenue ${n(rs.rev)} coins. Double clicks are extra requests from the same player, and your server has to reject them. This test shows the numbers only, it does not test your real server.</p>`:""}</div>
+ <div class="sec" style="margin-top:24px"><h2>Speed test</h2><span>How fast the admin pages render</span></div>
+ <div class="blpanel"><p class="blmeta" style="margin:0 0 4px">Measures this device with the current ${PL.length} players and ${PUR.length} purchases.${SM.on?"":" Turn on the simulation with many players first to see the effect."}</p><div class="blbar">${bt("perf","Run speed test","pri")}</div>
+ ${SM.perf?SM.perf.rows.map(([l,ms,kb])=>`<p class="blmeta" style="margin:8px 0 0"><b>${l}</b> · ${ms<0?"failed":ms+" ms · "+kb+" KB"} <span class="n5s ${ms<0?"hi":ms<150?"ok":ms<500?"wa":"hi"}">${ms<0?"error":ms<150?"fast":ms<500?"okay":"slow"}</span></p>`).join(""):""}</div>`;
+ return h}
+const _xa=xAllowed;xAllowed=function(k){return k==="sim"?isF():_xa(k)};
+const _xb=xBody;xBody=function(b){if(aTab==="sim")return isF()?body():`<div class="panel"><p class="empty">Only the founder can use the simulator.</p></div>`;const h=_xb(b);return SM.on?`<div class="blpanel" style="border-color:#ff4f4f66;background:#ff4f4f14;margin-top:0"><h4>Simulation is ON <small>fake data</small></h4><p class="blmeta" style="margin:0">Everything below is fake and nothing is sent to your server.</p><div class="blbar"><button type="button" data-smb="stop">Stop and restore real data</button></div></div>`+h:h};
+XNEW.sim="Sim";XNAMES.sim="Sim";XG.push(["Sim",["sim"]]);if(typeof XCFG==="object")XCFG.sim="Sim";
+const M=document.querySelector("main");
+M.addEventListener("click",e=>{const b=e.target.closest("[data-smb]");if(!b||tab!=="admin"||!isF())return;const a=b.dataset.smb;
+ if(a==="gen")gen();else if(a==="stop")stop();else if(a.startsWith("p:")){Object.assign(SM.cfg,PRE[a.slice(2)]);gen()}
+ else if(a==="copy")cp(report(),"Report copied.");
+ else if(a==="live"){const L=SM.live;if(L.run){clearInterval(L.timer);L.timer=null;L.run=false}else{L.run=true;L.timer=setInterval(tick,1000)}admin()}
+ else if(a==="rush"){rush();admin()}else if(a==="perf"){perf();admin()}});
+M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.smf;if(!f||tab!=="admin"||!isF())return;const [g,k]=f.split("."),v=t.value;SM[g][k]=v!==""&&!isNaN(+v)&&k!=="item"?+v:v;
+ if(g==="live"&&k==="rate"){SM.live.rate=+v;}});
+})();
+</script><script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
 </body>
 </html>
