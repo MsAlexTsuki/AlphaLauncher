@@ -4722,11 +4722,11 @@ const histX=()=>{const {L,ok}=hist(),rev=ok.reduce((a,p)=>a+(+p.price||0),0),buy
  return card("Purchase insights",RNG[AX.pr][0],`<div class="axc" style="margin:0 0 4px">${Object.keys(RNG).map(k=>chip("hpr",k,RNG[k][0],AX.pr===k)).join("")}<button class="kb" data-ax="hcsv" style="margin-left:auto">Copy as CSV</button></div>`+kp([["Revenue",n(rev)+" coins"],["Purchases",ok.length],["Buyers",buy],["Average",n(ok.length?Math.round(rev/ok.length):0)],["Refunds",L.length-ok.length]])+`<div class="axt"><div><span class="lab">Top items</span>${rows(top(ok,p=>p.name||xname(p.itemId)))}</div><div><span class="lab">Top buyers</span>${rows(top(ok,p=>p.player))}</div><div><span class="lab">By category</span>${rows(top(ok,p=>CATS[p.cat]||p.cat||"Other"))}</div></div>`)};
 
 /* ---------- 5. Rewards: ramp, presets, multiplier ---------- */
-const rewX=()=>{const R=CFG.rewards;if(!R||!Array.isArray(R.days)||!R.days.length)return"";const d=R.days,tot=d.reduce((a,b)=>a+b,0);
+const rewX=()=>{const R=CFG.rewards;if(!R||!Array.isArray(R.days)||!R.days.length)return"";const d=R.days,coins=v=>typeof v==="number"?v:(+v?.coins||0),tot=d.reduce((a,b)=>a+coins(b),0);
  return card("Reward tools",d.length+" days · "+n(tot)+" coins per cycle",`<div class="form"><label>Day 1 (coins)<input data-ax-f="rs" type="number" min="0" value="${AX.rs}"></label><label>Day ${d.length} (coins)<input data-ax-f="re" type="number" min="0" value="${AX.re}"></label><div class="fa" style="align-items:end"><button class="btn" data-ax="rramp">Build ramp</button></div>
  <label>Multiply all days by<input data-ax-f="rm" type="number" min="0.1" max="10" step="0.1" value="${AX.rm}"></label><div class="fa" style="align-items:end"><button class="btn ghost" data-ax="rmul">Multiply</button></div>
  <div class="full"><span class="lab">Presets (smooth ramp)</span><div class="axc">${[["Light",50,500],["Standard",100,1000],["Generous",250,2500]].map(p=>chip("rpre",p[1]+"-"+p[2],p[0]+" · "+n(p[1])+"→"+n(p[2]))).join("")}</div></div></div>`)};
-const ramp=(a,b)=>{const L=CFG.rewards.days.length;CFG.rewards.days=CFG.rewards.days.map((_,j)=>Math.max(0,Math.round((a+(b-a)*(L>1?j/(L-1):0))/10)*10))};
+const ramp=(a,b)=>{const D=CFG.rewards.days,L=D.length;CFG.rewards.days=D.map((v,j)=>{const coins=Math.max(0,Math.round((a+(b-a)*(L>1?j/(L-1):0))/10)*10);return typeof v==="number"?coins:{...v,coins}})};
 
 const EXT={sales:salesX,codes:codesX,notice:noticeX,history:histX,rewards:rewX},_xb=xBody;
 xBody=function(b){const r=_xb(b),f=EXT[aTab];if(!f||!xAllowed(aTab))return r;try{return f()+r}catch(e){return r}};
@@ -4753,7 +4753,7 @@ M.addEventListener("click",async e=>{const b=e.target.closest("[data-ax]");if(!b
  if(!CFG.rewards||!CFG.rewards.days)return;
  if(a==="rramp"){ramp(+AX.rs||0,+AX.re||0);toast("Reward ramp applied")}
  else if(a==="rpre"){const [x,y]=k.split("-").map(Number);AX.rs=x;AX.re=y;ramp(x,y);toast("Reward preset applied")}
- else if(a==="rmul"){const f=Math.min(10,Math.max(.1,+AX.rm||1));CFG.rewards.days=CFG.rewards.days.map(v=>Math.max(0,Math.round(v*f/10)*10));toast("Rewards multiplied by "+f)}
+ else if(a==="rmul"){const f=Math.min(10,Math.max(.1,+AX.rm||1));CFG.rewards.days=CFG.rewards.days.map(v=>{const coins=Math.max(0,Math.round((typeof v==="number"?v:(+v?.coins||0))*f/10)*10);return typeof v==="number"?coins:{...v,coins}});toast("Rewards multiplied by "+f)}
  else return;
  unsaved=true;admin()});
 })();
