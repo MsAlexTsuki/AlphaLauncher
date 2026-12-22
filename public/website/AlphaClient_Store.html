@@ -2018,7 +2018,7 @@ async function openBox(id){const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))retu
   else{it=pick(b);const dup=S.owned.has(it.id);back=dup?Math.round(p*dupPct(b)/100):0;S.bal+=back-p;S.owned.add(it.id);
    if(back)BK.ledger.unshift({id:"l"+Date.now().toString(36),at:new Date().toISOString(),by:"Mystery box",reason:"Duplicate refund: "+it.name+" ("+b.name+")",amount:back,total:back,recipients:[S.user],mode:"refund",pool:"one",count:1,per:back})}
   if(it){PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+it.name+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});reveal(b,it,back)}}
- catch(e){toast("No connection to the launcher.")}draw()}
+ catch(e){const detail=String(e&&e.message||e||"").trim();toast(detail?"Could not open mystery box: "+detail:"Could not open mystery box. Please try again.")}draw()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-bx]");if(b&&!b.disabled&&tab!=="admin")openBox(b.dataset.bx);else if(!b&&BXC){BXC=null;draw()}});
 
 /* ---- Admin ---- */
