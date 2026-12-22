@@ -7,8 +7,8 @@
 <meta name="claude:search" content="In-game store for a Minecraft client, similar to Lunar Client and Fortnite. A real 3D Minecraft skin shows capes, wings and emotes, with a daily shop and timer, discounted bundles, ranks and modules bought with AlphaCoins, plus an admin panel. Bright rarity cards on a dark theme.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;800&display=swap" rel="stylesheet">
-<style>.booting #main{visibility:hidden}.quiet #main *{animation:none!important}</style>
-<script>/* show the shop only once every section is in place */document.documentElement.classList.add("booting","quiet");setTimeout(function(){document.documentElement.classList.remove("booting","quiet")},5000)</script>
+<style>.booting #main{visibility:hidden}</style>
+<script>document.documentElement.classList.add("booting")</script>
 <style>
 :root{--bg:#0c0e1a;--bg2:#131629;--line:#252a47;--text:#f4f5ff;--muted:#9097bf;--acc:#4f8cff;--coin:#ffc740;
 --common:linear-gradient(160deg,#5b6382,#2c3150);--rare:linear-gradient(160deg,#2f86ff,#14327f);--epic:linear-gradient(160deg,#a259ff,#3f1688);
@@ -202,7 +202,7 @@ main{flex:1;overflow-y:auto;padding:28px 32px 48px}
 <div class="toast" id="toast"></div>
 <div class="modal" id="gm" role="dialog" aria-modal="true" aria-labelledby="gmt"><div class="cbox"><h3 id="gmt">Gift <span id="gmn"></span></h3><input id="gin" placeholder="Friend’s Alpha Account" aria-label="Friend’s Alpha Account" style="text-transform:none;letter-spacing:0"><div class="acts"><button class="btn dark" id="gno">Cancel</button><button class="btn" id="gok">Send gift</button></div></div></div>
 <div class="modal" id="rm" role="dialog" aria-modal="true" aria-labelledby="rmt"><div class="cbox"><h3 id="rmt">Redeem code</h3><input id="rin" placeholder="Enter your code" aria-label="Code"><div class="acts"><button class="btn dark" id="rno">Cancel</button><button class="btn" id="rok">Redeem</button></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/skinview3d@3.0.1/bundles/skinview3d.bundle.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/skinview3d@3.0.1/bundles/skinview3d.bundle.js"></script>
 <script>
 /* ===== Pixel-art: skin en capes worden in code getekend (vervang door echte PNG's) ===== */
 function cvs(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
@@ -335,7 +335,7 @@ let tab="shop",cur=null;
 const $=id=>document.getElementById(id),n=v=>v.toLocaleString("en-US"),slot=i=>i.cat==="capes"?"cape":i.cat==="wings"?"wings":i.cat==="emotes"?"emote":i.cat==="ranks"?"rank":CCAT()[i.cat]?"c_"+i.cat:null;
 
 /* ===== 3D-viewers ===== */
-function viewer(canvas){const v=new skinview3d.SkinViewer({canvas,width:400,height:400,skin:SKIN});v.pixelRatio=Math.min(3,Math.max(2,devicePixelRatio||1));v.zoom=.66;v.fov=30;v.autoRotate=true;v.autoRotateSpeed=.6;v.controls.enableZoom=false;v.animation=new skinview3d.IdleAnimation();studio(v);return v}
+function viewer(canvas){const v=new skinview3d.SkinViewer({canvas,width:400,height:400,skin:SKIN});v.pixelRatio=Math.min(2,Math.max(1,devicePixelRatio||1));v.zoom=.66;v.fov=30;v.autoRotate=true;v.autoRotateSpeed=.6;v.controls.enableZoom=false;v.animation=new skinview3d.IdleAnimation();studio(v);return v}
 /* preview only: lift near-black skin pixels and add side light, so dark skins keep their shape */
 function liftDark(src){try{const c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let k=0;k<p.length;k+=4){const m=Math.max(p[k],p[k+1],p[k+2]);if(p[k+3]&&m<70){const u=(70-m)*.6;p[k]+=u*.9;p[k+1]+=u*.9;p[k+2]+=u*1.1}}x.putImageData(d,0,0);return c}catch(e){return src}}
 function studio(v){const load=v.loadSkin.bind(v);v.loadSkin=(src,o)=>load(src&&src.width&&src.getContext!==undefined||src instanceof HTMLImageElement?liftDark(src):src,o);v.loadSkin(SKIN);v.globalLight.intensity*=.64;const l=v.cameraLight;l.decay=0;l.intensity=1.15;l.position.set(22,18,0)}
@@ -406,7 +406,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-t]"),c=e.target.closest("[data-id]");if(t){tab=t.dataset.t;$("q").value="";draw()}else if(c)open(byId(c.dataset.id))});
 $("q").oninput=draw;
 addEventListener("resize",()=>{if(hv)fit(hv,$("hcv"));if(mv&&cur)fit(mv,$("mcv"))});
-(async()=>{try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);S.user=s.username||S.user;S.admin=!!s.is_admin;S.founder=!!s.is_admin&&s.is_founder!==false;S.perms=Array.isArray(s.permissions)?s.permissions:null;S.role=s.role==="designer"?"developer":(s.role||null);S.streak=s.streak||0;S.claimed=!!s.claimed_today;if(Array.isArray(s.purchases)){MY_PUR=s.purchases;PUR=s.purchases}if(s.config)applyConfig(s.config);(s.equipped||[]).forEach(id=>{const i=byId(id);if(i&&slot(i))S.eq[slot(i)]=id})}}catch(e){}try{await syncVaultStoreItems(!!S.admin,{silent:true})}catch(e){console.warn("Cape Vault sync failed:",e)}applyUI();const st=UI().start;if(st&&CATS[st])tab=st;draw();watchVaultStoreChanges()})();
+(async()=>{try{const s=await call("get_store_state");if(s){S.bal=s.balance;S.owned=new Set(s.owned);S.user=s.username||S.user;S.admin=!!s.is_admin;S.founder=!!s.admin&&s.is_founder!==false;S.perms=Array.isArray(s.permissions)?s.permissions:null;S.role=s.role==="designer"?"developer":(s.role||null);S.streak=s.streak||0;S.claimed=!!s.claimed_today;if(Array.isArray(s.purchases)){MY_PUR=s.purchases;PUR=s.purchases}if(s.config)applyConfig(s.config);(s.equipped||[]).forEach(id=>{const i=byId(id);if(i&&slot(i))S.eq[slot(i)]=id})}}catch(e){}applyUI();const st=UI().start;if(st&&CATS[st])tab=st;draw();syncVaultStoreItems(!!S.admin,{silent:true}).catch(e=>console.warn("Cape Vault sync failed:",e)).finally(()=>watchVaultStoreChanges())})();
 /* ===== Admin: store beheren. Publiceren roept save_store_config({config}) aan; get_store_state mag config teruggeven ===== */
 let aTab="items",editId=null,delId=null,unsaved=false;
 let vaultStoreClient=null,vaultCapeRemoved=[];
@@ -420,6 +420,7 @@ async function getVaultStoreClient(){
  return fromWindow();
 }
 async function syncVaultStoreItems(includeApproved=false,options={}){
+ if(!includeApproved&&!I.some(i=>i.vaultCapeId))return false;
  const sb=await getVaultStoreClient();if(!sb){if(!options.silent)toast("The Launcher's authenticated Supabase connection is unavailable.");return false}
  if(includeApproved){const {data:allowed,error:permissionError}=await sb.rpc("can_manage_capes");if(permissionError||!allowed)throw new Error("Cape Vault management permission is required to import approved capes.")}
  let query=sb.from("capes").select("id,name,status,asset_path,frames,frame_ms,w,h,store_item_id").order("added",{ascending:false});
@@ -5483,6 +5484,6 @@ M.addEventListener("click",e=>{const b=e.target.closest("[data-smb]");if(!b||tab
 M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.smf;if(!f||tab!=="admin"||!isF())return;const [g,k]=f.split("."),v=t.value;SM[g][k]=v!==""&&!isNaN(+v)&&k!=="item"?+v:v;
  if(g==="live"&&k==="rate"){SM.live.rate=+v;}});
 })();
-</script><script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
+</script><script id="boot-done">addEventListener("DOMContentLoaded",function(){document.documentElement.classList.remove("booting")})</script>
 </body>
 </html>
