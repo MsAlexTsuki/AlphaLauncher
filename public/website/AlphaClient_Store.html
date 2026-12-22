@@ -88,7 +88,7 @@ main{flex:1;overflow-y:auto;padding:28px 32px 48px}
 .swb{border:2px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;padding:0;background:var(--bg2)}.swb.on{border-color:var(--acc)}
 .swb i{display:flex;height:56px}.swb i b{flex:1}.swb span{display:block;padding:8px 10px;font-size:.85rem}
 @media (max-width:820px){.edit{grid-template-columns:minmax(0,1fr)}.eview{position:static;height:320px}}
-@media (max-width:820px){.form{grid-template-columns:1fr 1fr}.tr{grid-template-columns:14px 1fr auto auto}.tr span:not(.sw){display:none}}
+@media (max-width:820px){.form{grid-template-columns:1fr 1fr}.tr{grid-template-columns:14px 1fr auto auto}.tr span:not(.sw){display:none}.tr.pfr{grid-template-columns:14px 1fr auto auto!important}.tr.pfr>span:nth-child(4),.tr.pfr>span:nth-child(6){display:inline-block;justify-self:end;white-space:nowrap}.tr.pfr>span:nth-child(6){color:var(--muted);font-size:.85rem}.tr.pfr>span:nth-child(7),.tr.pfr>span:nth-child(8){display:block;font-size:.8rem}.tr.pfr>span:nth-child(7){grid-column:2}.tr.pfr>span:nth-child(8){grid-column:3/5;justify-self:end;white-space:nowrap}}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:340px;border-radius:20px;overflow:hidden;background:var(--legendary);margin-bottom:36px;position:relative}
 .hero .txt{padding:40px;display:flex;flex-direction:column;justify-content:center;gap:12px;z-index:1}
 .pill{align-self:flex-start;background:#0004;padding:4px 12px;border-radius:999px;font-size:.8rem;font-weight:600}
@@ -848,7 +848,7 @@ function fixUI(u){if(!u.order.includes("bundles"))u.order.splice(Math.max(0,u.or
 function bundles(){if(!CFG.bundles){CFG.bundles=[{id:BUNDLE.id,name:BUNDLE.name,desc:BUNDLE.desc,items:[...BUNDLE.items],price:BUNDLE.price,bg:"legendary"}];CFG.featured=BUNDLE.id}return CFG.bundles}
 const bFull=b=>b.items.filter(byId).reduce((s,id)=>s+byId(id).price,0);
 const bPrice=b=>b.mode==="pct"?Math.round(bFull(b)*(1-(b.pct||0)/100)):(b.price||0);
-const bVis=b=>!b.hidden&&b.items.some(byId)&&(!b.until||Date.now()<new Date(b.until).getTime());
+const bVis=b=>!b.hidden&&b.items.some(byId)&&(!b.until||Date.now()<new Date(b.until).getTime())&&(!b.from||Date.now()>=new Date(b.from).getTime());
 function syncFeatured(){const L=bundles(),fe=activeEvents().find(e=>e.bundle),fid=fe?fe.bundle:CFG.featured,b=L.find(x=>x.id===fid&&bVis(x))||L.find(bVis);if(b){for(const k in BUNDLE)delete BUNDLE[k];Object.assign(BUNDLE,JSON.parse(JSON.stringify(b)),{price:bPrice(b)})}}
 function bundlesHtml(){const L=bundles().filter(b=>bVis(b)&&b.id!==BUNDLE.id);if(!L.length)return "";
  return `<div class="sec"><h2>${esc(fixUI(UI()).titles.bundles)}</h2></div><div class="bgrid">${L.map(b=>{const full=bFull(b),p=bPrice(b),own=b.items.every(id=>S.owned.has(id)),its=b.items.map(byId).filter(Boolean);
@@ -4989,7 +4989,7 @@ function perfBody(){const p=N6.pf,{rows,tot}=perfData(),cnt=k=>rows.filter(r=>r.
  <div class="fa" style="align-items:end;flex-wrap:wrap"><button class="btn ghost" data-n6="pfsale" ${cnt("C")+cnt("Z")?"":"disabled"}>Sale on C and unsold (${cnt("C")+cnt("Z")})</button><button class="btn ghost" data-n6="pfcopy" ${cnt("Z")?"":"disabled"}>Copy unsold list</button></div></div>
  ${kpi([["Coins spent",n(tot)],["A items (80% of coins)",cnt("A")],["B items",cnt("B")],["C items",cnt("C")],["Unsold",cnt("Z")]])}
  <div class="tbl" style="margin-top:12px">${rows.slice(0,80).map((r,j)=>{const tr=r.r>r.q?"▲":r.r<r.q?"▼":"–",tc=r.r>r.q?"n5pos":r.r<r.q?"n5neg":"",d=r.last?Math.floor((now-r.last)/DAY):null;
-  return `<div class="tr" style="grid-template-columns:28px 14px 1.3fr 50px .7fr .8fr 60px .9fr"><span>${j+1}</span>${sw(r.i)}<b>${esc(r.i.name)}</b><span class="n5s ${r.cls==="A"?"ok":r.cls==="Z"?"hi":r.cls==="C"?"wa":""}">${r.cls}</span><span>${r.u}×</span><span>${n(r.v)} coins</span><span>${(r.sh*100).toFixed(1)}%</span><span class="${tc}">${tr} ${d===null?"never":d===0?"today":d+"d ago"}</span></div>`}).join("")||"<p class='empty' style='padding:16px'>No data yet.</p>"}</div>
+  return `<div class="tr pfr" style="grid-template-columns:28px 14px 1.3fr 50px .7fr .8fr 60px .9fr"><span>${j+1}</span>${sw(r.i)}<b>${esc(r.i.name)}</b><span class="n5s ${r.cls==="A"?"ok":r.cls==="Z"?"hi":r.cls==="C"?"wa":""}">${r.cls}</span><span>${r.u}×</span><span>${n(r.v)} coins</span><span>${(r.sh*100).toFixed(1)}%</span><span class="${tc}">${tr} ${d===null?"never":d===0?"today":d+"d ago"}</span></div>`}).join("")||"<p class='empty' style='padding:16px'>No data yet.</p>"}</div>
  <p class="lab" style="margin-top:12px">A = the items that together make 80% of the coins, B = the next 15%, C = the last 5%, Unsold = no purchases in this period. The arrow compares the last 14 days with the 14 days before that. Showing the top 80.</p>`}
 function perfAct(a){const {rows}=perfData(),p=N6.pf;
  if(a==="pfsale"){const t=rows.filter(r=>r.cls==="C"||r.cls==="Z");if(!t.length)return;const v=num(p.sale,1,90);if(!S.founder&&lim().sale&&v>lim().sale){toast("Limit reached: admins can set sales up to "+lim().sale+"% only.");return}t.forEach(r=>r.i.sale=v);mk();toast(`Sale of ${v}% set on ${t.length} slow items`)}
@@ -5061,7 +5061,7 @@ function need(w){if(!T)return;
  if(w.includes("l")&&!PLL){PLL=1;call("admin_list_players").then(r=>{if(r)PL=r;if(tab==="admin")admin()}).catch(()=>toast("Failed to load players."))}
  if(w.includes("v")&&!VRL){VRL=1;call("admin_list_versions").then(r=>{if(r)VERS=r;if(tab==="admin")admin()}).catch(()=>toast("Failed to load versions."))}}
 const add=(k,name,gi,fn)=>{XNEW[k]=name;XNAMES[k]=name;XG[gi][1].push(k);const _x=xBody;xBody=function(b){return aTab===k?(xAllowed(k)?fn():`<div class="panel"><p class="empty">You don’t have access to this section.</p></div>`):_x(b)}};
-const N7={ih:{item:""},sc:{name:"",open:"",del:"",undo:null},ow:{cat:"all",sort:"rare",sel:"",give:"",confirm:0},bl:{pct:15},pl:{cat:"all",rar:"all",q:"",tag:"",from:"",until:"",isnew:true},cl:{cat:"all",rar:"all",q:"",tag:"",find:"",rep:"",suf:"",mult:100,hide:true,tags:true}};
+const N7={ih:{item:""},sc:{name:"",open:"",del:"",undo:null},ow:{cat:"all",sort:"rare",sel:"",give:"",confirm:0},bl:{pct:15,q:"",st:"all",so:"name",min:2,bpct:20,bcat:"all",brar:"all",bn:3,bmax:3,bhide:true,del:"",undo:null,open:"",nm:"",ds:"",add:"",rnd:50,imp:"",fr:"",un:"",hb:"",mA:"",mB:"",mdel:false},pl:{cat:"all",rar:"all",q:"",tag:"",from:"",until:"",isnew:true},cl:{cat:"all",rar:"all",q:"",tag:"",find:"",rep:"",suf:"",mult:100,hide:true,tags:true}};
 const tagList=()=>{const m=new Set();Object.entries(CFG.tags||{}).forEach(([id,a])=>{if(byId(id))a.forEach(t=>m.add(t))});return[...m].sort()};
 const flt=o=>{const q=(o.q||"").trim().toLowerCase();return I.filter(i=>(o.cat==="all"||i.cat===o.cat)&&(o.rar==="all"||i.rar===o.rar)&&(!o.tag||((CFG.tags||{})[i.id]||[]).includes(o.tag))&&(!q||(i.name||"").toLowerCase().includes(q)))};
 const fform=(sc,o)=>`<label>Category<select data-n7f="${sc}|cat"><option value="all">All categories</option>${opt(cats(),o.cat,k=>CATS[k])}</select></label><label>Rarity<select data-n7f="${sc}|rar"><option value="all">All rarities</option>${opt(Object.keys(RN),o.rar,k=>RN[k])}</select></label><label>Tag<select data-n7f="${sc}|tag"><option value="">Any tag</option>${opt(tagList(),o.tag)}</select></label><label>Name contains<input data-n7f="${sc}|q" value="${esc(o.q)}" placeholder="Optional"></label>`;
@@ -5130,14 +5130,114 @@ function bundleAudit(){let L=[];try{L=bundles()}catch(e){}return L.map(b=>{const
 function bundleAdvice(){need("p");const by={};live().forEach(p=>{(by[p.player]=by[p.player]||new Set()).add(p.itemId)});const pair={};
  Object.values(by).forEach(s=>{const a=[...s].filter(byId).sort();for(let x=0;x<a.length;x++)for(let y=x+1;y<a.length;y++){const k=a[x]+"|"+a[y];pair[k]=(pair[k]||0)+1}});
  let ex=[];try{ex=bundles().map(b=>b.items||[])}catch(e){}
- return Object.entries(pair).filter(([k,c])=>c>=2&&!ex.some(it=>k.split("|").every(id=>it.includes(id)))).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,c])=>{const [x,y]=k.split("|").map(byId);return{x,y,c,sum:x.price+y.price}})}
-function bundleBody(){const A=bundleAudit(),V=bundleAdvice(),pc=N7.bl.pct;
- return `<div class="sec"><h2>Bundle lab</h2><span>${A.length} bundles · ${A.filter(a=>a.fl.some(f=>f[0]==="hi")).length} with problems</span></div>
- <div class="tbl">${A.map(a=>`<div class="tr" style="grid-template-columns:14px 1.2fr 1fr .6fr 2fr">${sw({rar:a.b.bg||"legendary"})}<b>${esc(a.b.name)}</b><span>${n(a.p)} vs ${n(a.full)} separately</span><span>${a.pct}% off</span><div class="n5i">${a.fl.map(f=>`<span class="n5s ${f[0]}">${f[1]}</span>`).join("")||'<span class="n5s ok">Looks good</span>'}</div></div>`).join("")||"<p class='empty' style='padding:16px'>No bundles yet.</p>"}</div>
- <div class="sec" style="margin-top:22px"><h2>Bundle advisor</h2><span>Pairs that the same players keep buying</span></div>
- <div class="form"><label>Discount for suggested bundles (%)<input type="number" min="0" max="90" data-n7f="bl|pct" value="${pc}"></label></div>
- <div class="tbl">${V.map((v,j)=>`<div class="tr" style="grid-template-columns:1.6fr .7fr 1fr auto"><b>${esc(v.x.name)} + ${esc(v.y.name)}</b><span>${v.c} players</span><span>${n(Math.round(v.sum*(1-pc/100)))} (was ${n(v.sum)})</span><button class="btn ghost" data-n7="blmake" data-k="${esc(v.x.id)}|${esc(v.y.id)}">Create bundle</button></div>`).join("")||"<p class='empty' style='padding:16px'>No pair has been bought together by 2 or more players yet.</p>"}</div>
- <p class="lab" style="margin-top:12px">A created bundle starts hidden so you can check it under Promotions › Bundles first. The advisor only counts purchases that were not refunded.</p>`}
+ return Object.entries(pair).filter(([k,c])=>c>=Math.max(2,N7.bl.min||2)&&!ex.some(it=>k.split("|").every(id=>it.includes(id)))).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,c])=>{const [x,y]=k.split("|").map(byId);return{x,y,c,sum:x.price+y.price}})}
+function blStat(a){const b=a.b;return b.until&&new Date(b.until)<=Date.now()?"expired":b.hidden?"hidden":b.from&&new Date(b.from)>Date.now()?"scheduled":a.fl.some(f=>f[0]==="hi")?"problem":"live"}
+function blView(){const o=N7.bl,q=(o.q||"").toLowerCase(),A=bundleAudit().filter(a=>(!q||a.b.name.toLowerCase().includes(q))&&(o.st==="all"||(o.st==="problem"?a.fl.some(f=>f[0]==="hi"):blStat(a)===o.st)));
+ const K={name:(x,y)=>x.b.name.localeCompare(y.b.name),disc:(x,y)=>y.pct-x.pct,price:(x,y)=>y.p-x.p,save:(x,y)=>(y.full-y.p)-(x.full-x.p),items:(x,y)=>y.b.items.length-x.b.items.length,health:(x,y)=>blHealth(x).sc-blHealth(y).sc};return A.sort(K[o.so]||K.name)}
+function blCover(){const m={};let L=[];try{L=bundles()}catch(e){}L.forEach(b=>(b.items||[]).forEach(id=>(m[id]=m[id]||[]).push(b.name)));return m}
+function blPlan(){const o=N7.bl,cv=blCover(),pool=I.filter(i=>!i.hidden&&!i.vaultCapeId&&!cv[i.id]&&(o.bcat==="all"||i.cat===o.bcat)&&(o.brar==="all"||i.rar===o.brar)).sort((a,b)=>b.price-a.price),g={},out=[],bn=Math.max(2,Math.min(5,+o.bn||3));
+ pool.forEach(i=>(g[i.cat]=g[i.cat]||[]).push(i));
+ while(out.length<Math.max(1,+o.bmax||3)){const cs=Object.values(g).filter(l=>l.length).sort((a,b)=>b.length-a.length),pick=[];
+  if(cs.length>=2)cs.slice(0,bn).forEach(l=>pick.push(l.shift()));else if(cs.length===1)while(pick.length<bn&&cs[0].length)pick.push(cs[0].shift());
+  if(pick.length<2)break;out.push(pick)}
+ return{out,pool}}
+function blDup(){const m={};let L=[];try{L=bundles()}catch(e){}L.forEach(b=>{const k=(b.items||[]).slice().sort().join("|");m[k]=(m[k]||0)+1});return m}
+function blHealth(a){const b=a.b,ok=b.items.filter(byId).length,iss=[];let sc=100;
+ if(ok<2){sc-=40;iss.push("Needs 2+ items")}else if(ok===2)sc-=5;
+ if(a.fl.some(f=>f[0]==="hi"))sc-=30;
+ if(a.pct<5)sc-=15;else if(a.pct>40){sc-=10;iss.push("Very deep discount")}
+ if(!String(b.desc||"").trim()){sc-=10;iss.push("No description")}
+ if(blDup()[(b.items||[]).slice().sort().join("|")]>1){sc-=15;iss.push("Same items as another bundle")}
+ return{sc:Math.max(0,sc),iss}}
+function blHist(id){need("v");const pts=[];[...VERS].reverse().forEach(v=>{const c=v.config||{},its=c.items||[],b=((c.daily||{}).bundles||[]).find(x=>x.id===id);if(!b)return;const pr=k=>(its.find(x=>x.id===k)||{}).price,full=(b.items||[]).filter(k=>pr(k)!=null).reduce((s,k)=>s+pr(k),0),p=b.mode==="pct"?Math.round(full*(1-(b.pct||0)/100)):(b.price||0);pts.push({at:v.at,p,full})});
+ const b=bundles().find(x=>x.id===id);if(b)pts.push({at:null,p:bPrice(b),full:bFull(b)});return pts}
+function blChart(pts){if(pts.length<2)return"";const W=320,H=160,L0=34,R0=8,mx=(Math.max(...pts.map(x=>Math.max(x.p,x.full)))||1)*1.1,X=i=>L0+i*(W-L0-R0)/(pts.length-1),Y=v=>H-22-v/mx*(H-34),ln=k=>pts.map((x,i)=>X(i).toFixed(1)+","+Y(x[k]).toFixed(1)).join(" "),dt=x=>x.at?new Date(x.at).toLocaleDateString("en-US",{day:"numeric",month:"short"}):"Now",tx='style="fill:var(--muted);font-size:9px"';
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bundle price over time" style="width:100%;height:auto;display:block">${[0,.5,1].map(f=>`<line x1="${L0}" x2="${W-R0}" y1="${Y(mx/1.1*f).toFixed(1)}" y2="${Y(mx/1.1*f).toFixed(1)}" style="stroke:var(--line)"/><text x="${L0-4}" y="${(Y(mx/1.1*f)+3).toFixed(1)}" text-anchor="end" ${tx}>${n(Math.round(mx/1.1*f))}</text>`).join("")}
+ <polyline points="${ln("full")}" fill="none" style="stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3"/><polyline points="${ln("p")}" fill="none" style="stroke:var(--acc);stroke-width:2.5"/>${pts.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.p).toFixed(1)}" r="3.5" style="fill:var(--acc)"/>`).join("")}
+ <text x="${L0}" y="${H-6}" ${tx}>${dt(pts[0])}</text><text x="${W-R0}" y="${H-6}" text-anchor="end" ${tx}>${dt(pts[pts.length-1])}</text></svg>`}
+function blExtra(){const o=N7.bl,L=bundles(),has=id=>L.some(x=>x.id===id);
+ if(!has(o.mA))o.mA=(L[0]||{}).id||"";if(!has(o.mB)||o.mB===o.mA)o.mB=(L.find(x=>x.id!==o.mA)||{}).id||"";if(!has(o.hb))o.hb=(L[0]||{}).id||"";
+ const opts=L.map(x=>[x.id,x.name]),sl=(lab,key)=>`<label>${lab}<select data-n7f="bl|${key}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${o[key]===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`,chip=(c,t)=>`<span class="n5s ${c}">${t}</span>`,pctOf=b=>{const f=bFull(b);return f?Math.round((f-bPrice(b))/f*100):0};
+ const A1=L.find(x=>x.id===o.mA),B1=L.find(x=>x.id===o.mB),its=A1&&B1?[...new Set([...A1.items,...B1.items])].filter(byId):[],full=its.reduce((s,id)=>s+byId(id).price,0),mp=A1&&B1?Math.max(pctOf(A1),pctOf(B1)):0;
+ const pts=o.hb?blHist(o.hb):[],ch=[];for(let j=1;j<pts.length;j++)if(pts[j].p!==pts[j-1].p)ch.push({a:pts[j-1].p,b:pts[j].p,at:pts[j].at});
+ const first=pts[0],last=pts[pts.length-1],mn=pts.length?Math.min(...pts.map(x=>x.p)):0,mxp=pts.length?Math.max(...pts.map(x=>x.p)):0,df=first&&last&&first.p?Math.round((last.p-first.p)/first.p*100):0;
+ return `<div class="sec" style="margin-top:28px"><h2>Merge bundles</h2><span>Combine two into one</span></div>
+ <div class="blpanel"><div class="blform">${sl("First bundle","mA")}${sl("Second bundle","mB")}<label class="blck bls"><input type="checkbox" data-n7f="bl|mdel" ${o.mdel?"checked":""}> Delete the two originals afterwards</label></div>
+ <p class="blmeta" style="margin:10px 0 0">Result: ${its.length} items, ${n(full)} coins separately, ${mp}% off (the higher of the two) = ${n(Math.round(full*(1-mp/100)))} coins. It starts hidden.</p>
+ <div class="blbar"><button type="button" class="pri" data-n7="blxmerge" data-k="" ${its.length>=2&&A1!==B1?"":"disabled"}>Merge into one bundle</button></div></div>
+ <div class="sec" style="margin-top:28px"><h2>Price history</h2><span>${VERS.length} saved versions</span></div>
+ <div class="blpanel"><div class="blform">${sl("Bundle","hb")}</div>${pts.length>=2?`<div style="margin-top:12px">${blChart(pts)}</div><div class="n5i" style="margin-top:8px"><span class="n5s" style="border-color:var(--acc)">● Price</span><span class="n5s">┅ Separately</span></div>
+ <div class="kpis" style="margin-top:12px"><div class="kpi"><span>First price</span><b>${n(first.p)}</b></div><div class="kpi"><span>Now</span><b>${n(last.p)}</b></div><div class="kpi"><span>Change</span><b>${df>=0?"+":"−"}${Math.abs(df)}%</b></div><div class="kpi"><span>Low / high</span><b>${n(mn)} / ${n(mxp)}</b></div></div>
+ ${ch.slice(-8).reverse().map(c=>`<p class="blmeta" style="margin-top:6px">${c.at?fd(c.at):"Unpublished"}: ${n(c.a)} → <b>${n(c.b)}</b> ${chip(c.b>c.a?"hi":"ok",(c.b>c.a?"+":"−")+Math.abs(Math.round((c.b-c.a)/Math.max(1,c.a)*100))+"%")}</p>`).join("")||'<p class="blmeta" style="margin-top:6px">The price never changed in these versions.</p>'}`:`<p class="blmeta" style="margin-top:10px">No history yet. Every time you publish, a version is saved, and this chart then shows how the price of the bundle (and of its items separately) changed over time.</p>`}</div>`}
+function bundleBody(){need("pl");const o=N7.bl,A=bundleAudit(),V=bundleAdvice(),pc=o.pct,S2=blView(),cv=blCover(),vis=I.filter(i=>!i.hidden&&!i.vaultCapeId),unc=vis.filter(i=>!cv[i.id]).sort((a,b)=>b.price-a.price),ov=Object.entries(cv).filter(([id,l])=>l.length>1&&byId(id)),PL2=blPlan(),now=Date.now(),pl=Array.isArray(PL)?PL:[];
+ const live=A.filter(a=>blStat(a)==="live"),bad=A.filter(a=>a.fl.some(f=>f[0]==="hi")).length,wf=A.filter(a=>a.full),avg=wf.length?Math.round(wf.reduce((s,a)=>s+a.pct,0)/wf.length):0,sav=live.reduce((s,a)=>s+Math.max(0,a.full-a.p),0),hs=A.map(blHealth),avgH=hs.length?Math.round(hs.reduce((s,h)=>s+h.sc,0)/hs.length):0,feat=(A.find(a=>a.b.id===CFG.featured)||{b:{name:"None"}}).b.name;
+ const own=b=>{const ids=b.items.filter(byId);return{all:pl.filter(p=>p.owned&&ids.length&&ids.every(id=>p.owned.includes(id))).length,some:pl.filter(p=>p.owned&&ids.some(id=>p.owned.includes(id))).length}};
+ const nxt=S2.reduce((s,a)=>s+(a.full?Math.round(a.full*(1-o.bpct/100)):a.p),0),cur0=S2.reduce((s,a)=>s+a.p,0);
+ const sl=(lab,key,list)=>`<label>${lab}<select data-n7f="bl|${key}">${list.map(([v,l])=>`<option value="${v}" ${String(o[key])===String(v)?"selected":""}>${l}</option>`).join("")}</select></label>`;
+ const bt=(a,k,t,c,x)=>`<button type="button" class="${c||""}" data-n7="${a}" data-k="${esc(k)}" ${x||""}>${t}</button>`,chip=(c,t)=>`<span class="n5s ${c}">${t}</span>`,SC={live:["ok","Live"],hidden:["","Hidden"],scheduled:["wa","Scheduled"],expired:["wa","Expired"],problem:["hi","Problem"]},dis=S2.length?"":"disabled";
+ const card=a=>{const b=a.b,its=b.items.map(byId).filter(Boolean),st=SC[blStat(a)],fl=a.fl.filter(f=>f[0]&&f[1]!=="Expired"),H=blHealth(a),w=own(b),op=o.open===b.id,isF=CFG.featured===b.id;
+  return `<div class="n5c blc"><div class="blh"><h3>${sw({rar:b.bg||"legendary"})}<span>${esc(b.name)}</span></h3><span class="n5i">${isF?chip("ok","★ Featured"):""}${chip(st[0],st[1])}</span></div>
+  <div class="blprice"><span class="c"></span><b>${n(a.p)}</b><s>${n(a.full)}</s>${chip(a.pct>=5?"ok":"wa",a.pct+"% off")}${chip(H.sc>=80?"ok":H.sc>=55?"wa":"hi","Health "+H.sc)}</div>
+  <p class="blmeta">${b.from&&new Date(b.from)>now?"Starts "+rel(b.from)+" · ":""}Saves ${n(Math.max(0,a.full-a.p))} coins · ${b.until?(new Date(b.until)<=now?"Ended ":"Ends ")+rel(b.until):"No expiry"}${pl.length?` · ${w.all} own it all, ${w.some} own part`:""}</p>
+  ${b.desc?`<p class="blmeta" style="font-style:italic">${esc(b.desc)}</p>`:""}
+  <div class="n5i">${its.map(i=>chip("",esc(i.name))).join("")||chip("hi","No valid items")}</div>
+  ${fl.length||H.iss.length?`<div class="n5i">${fl.map(f=>chip(f[0],f[1])).join("")}${H.iss.map(t=>chip("wa",t)).join("")}</div>`:""}
+  <div class="blact">${bt("blxopen",b.id,op?"Close editor":"Edit items")}${bt("blxhide",b.id,b.hidden?"Show":"Hide")}${bt("blxdup",b.id,"Duplicate")}${bt("blxpct",b.id+"|-5","−5%")}${bt("blxpct",b.id+"|5","+5%")}${bt("blxext",b.id+"|7","+7 days")}${isF?"":bt("blxfeat",b.id,"★ Feature")}${b.until?bt("blxext",b.id+"|0","No expiry"):""}${bt("blxdel",b.id,o.del===b.id?"Sure?":"Delete","dng")}</div>
+  ${op?`<div class="bledit"><div class="blform"><label class="bls">Name<input data-n7f="bl|nm" value="${esc(o.nm)}"></label><label class="bls">Description<input data-n7f="bl|ds" value="${esc(o.ds)}" placeholder="Shown to players"></label><label>Starts<input type="datetime-local" data-n7f="bl|fr" value="${esc(o.fr)}"></label><label>Ends<input type="datetime-local" data-n7f="bl|un" value="${esc(o.un)}"></label></div>
+   <div class="n5i">${its.map(i=>`<span class="n5s">${esc(i.name)} <button type="button" class="blx" data-n7="blxrm" data-k="${esc(b.id+"|"+i.id)}" aria-label="Remove ${esc(i.name)}">✕</button></span>`).join("")}</div>
+   <div class="blform"><label class="bls">Add an item<select data-n7f="bl|add"><option value="">Choose an item…</option>${I.filter(i=>!b.items.includes(i.id)&&!i.vaultCapeId).sort((x,y)=>x.name.localeCompare(y.name)).map(i=>`<option value="${esc(i.id)}" ${o.add===i.id?"selected":""}>${esc(i.name)} (${RN[i.rar]||i.rar})</option>`).join("")}</select></label></div>
+   <div class="blbar">${bt("blxadd",b.id,"Add item")}${bt("blxsave",b.id,"Save changes","pri")}</div></div>`:""}</div>`};
+ return `<div class="sec"><h2>Bundle lab</h2><span>${A.length} bundles · ${bad} with problems</span></div>
+ ${kpi([["Bundles",A.length],["Live",live.length],["With problems",bad],["Average discount",avg+"%"],["Savings on offer",n(sav)+" coins"],["Items in a bundle",(vis.length-unc.length)+"/"+vis.length],["Average health",avgH+"/100"],["Featured",esc(feat)]])}
+ <div class="blpanel"><h4>Find bundles</h4><div class="blform"><label class="bls">Search<input data-n7f="bl|q" value="${esc(o.q||"")}" placeholder="Bundle name"></label>${sl("Status","st",[["all","All"],["live","Live"],["hidden","Hidden"],["scheduled","Scheduled"],["expired","Expired"],["problem","With problems"]])}${sl("Sort by","so",[["name","Name"],["health","Needs attention first"],["disc","Biggest discount"],["price","Highest price"],["save","Most savings"],["items","Most items"]])}</div></div>
+ <div class="blpanel"><h4>Bulk actions <small>apply to the ${S2.length} shown</small></h4><div class="blform"><label>Bulk discount (%)<input type="number" min="0" max="90" data-n7f="bl|bpct" value="${o.bpct}"></label>${sl("Round prices to","rnd",[10,50,100,500].map(x=>[x,x+" coins"]))}</div>
+ <p class="blmeta" style="margin:10px 0 0">What if: ${o.bpct}% would change the total price of the shown bundles from ${n(cur0)} to ${n(nxt)} coins (${nxt-cur0>=0?"+":"−"}${n(Math.abs(nxt-cur0))}).</p>
+ <p class="blsub">Discounts</p><div class="blbar">${bt("blxdisc","",`Set ${o.bpct}% discount`,"pri",dis)}${bt("blxpre","flash","Flash sale: 30%, 48 hours",0,dis)}${bt("blxpre","clear","Clearance: 40%, no end",0,dis)}${bt("blxfix","","Fix weak discounts (min 10%)")}</div>
+ <p class="blsub">Timing</p><div class="blbar">${bt("blxextall","7","+7 days expiry",0,dis)}${bt("blxextall","0","Remove expiry",0,dis)}${bt("blxstart","1","Start in 1 day",0,dis)}${bt("blxstart","7","Start in 7 days",0,dis)}${bt("blxstart","0","Remove start date",0,dis)}${bt("blxhideexp","","Hide expired")}</div>
+ <p class="blsub">Tidy up</p><div class="blbar">${bt("blxround","",`Round prices to ${o.rnd}`,0,dis)}${bt("blxdesc","","Fill empty descriptions",0,dis)}${bt("blxbg","","Match colour to rarest item",0,dis)}</div>
+ <p class="blsub">Data</p><div class="blbar">${bt("blcsv","","Copy as CSV")}${bt("blcopyjson","","Copy as JSON")}${bt("blxundo","","↶ Undo last change","",o.undo?"":"disabled")}</div></div>
+ <div class="n5g">${S2.map(card).join("")||"<p class='empty' style='padding:16px'>No bundles match.</p>"}</div>
+ ${blExtra()}
+ <div class="sec" style="margin-top:28px"><h2>Bundle builder</h2><span>From items in no bundle yet</span></div>
+ <div class="blpanel"><div class="blform">${sl("Category","bcat",[["all","All categories"],...cats().map(k=>[k,CATS[k]])])}${sl("Rarity","brar",[["all","All rarities"],...Object.keys(RN).map(k=>[k,RN[k]])])}${sl("Items per bundle","bn",[2,3,4,5].map(x=>[x,x]))}${sl("Max bundles","bmax",[1,2,3,5,10].map(x=>[x,x]))}<label class="blck"><input type="checkbox" data-n7f="bl|bhide" ${o.bhide?"checked":""}> Start hidden</label></div></div>
+ <div class="n5g"><div class="n5c blc"><div class="blh"><h3><span>Preview</span></h3>${chip(PL2.out.length?"ok":"",PL2.out.length+" bundles")}</div><p class="blmeta">${o.bn} items each at ${o.bpct}% off (change under Bulk actions)</p>${PL2.out.map(p=>`<div class="n5i">${p.map(i=>chip("",esc(i.name))).join("")}</div>`).join("")||"<p class='blmeta'>Nothing to build with these filters.</p>"}<div class="blbar">${bt("blxgen","",`Create ${PL2.out.length} bundles`,"pri",PL2.out.length?"":"disabled")}</div></div>
+ <div class="n5c blc"><div class="blh"><h3><span>In no bundle yet</span></h3>${chip(unc.length?"wa":"ok",unc.length)}</div><div class="n5i">${unc.slice(0,24).map(i=>chip("",esc(i.name))).join("")||chip("ok","Everything is bundled")}</div>${unc.length>24?`<p class="blmeta">+${unc.length-24} more</p>`:""}<div class="blbar">${bt("blcopyunc","","Copy list",0,unc.length?"":"disabled")}</div></div>
+ <div class="n5c blc"><div class="blh"><h3><span>In several bundles</span></h3>${chip(ov.length?"wa":"ok",ov.length)}</div>${ov.slice(0,10).map(([id,l])=>`<p class="blmeta"><b>${esc(byId(id).name)}</b><br>${l.map(esc).join(" · ")}</p>`).join("")||"<p class='blmeta'>No item is in more than one bundle.</p>"}</div></div>
+ <div class="sec" style="margin-top:28px"><h2>Bundle advisor</h2><span>Pairs that players keep buying</span></div>
+ <div class="blpanel"><div class="blform"><label>Discount for suggestions (%)<input type="number" min="0" max="90" data-n7f="bl|pct" value="${pc}"></label>${sl("Min players with both","min",[2,3,5,10].map(x=>[x,x]))}</div></div>
+ <div class="n5g">${V.map(v=>`<div class="n5c blc"><div class="blh"><h3><span>${esc(v.x.name)} + ${esc(v.y.name)}</span></h3>${chip("ok",v.c+" players")}</div><div class="blprice"><span class="c"></span><b>${n(Math.round(v.sum*(1-pc/100)))}</b><s>${n(v.sum)}</s>${chip("ok",pc+"% off")}</div><div class="blbar">${bt("blmake",v.x.id+"|"+v.y.id,"Create bundle","pri")}</div></div>`).join("")||"<p class='empty' style='padding:16px'>No pair has been bought together by enough players yet.</p>"}</div>
+ <div class="sec" style="margin-top:28px"><h2>Import bundles</h2><span>Paste JSON from Copy as JSON</span></div>
+ <div class="blpanel"><textarea class="blta" rows="4" data-n7f="bl|imp" placeholder="Paste bundle JSON here">${esc(o.imp||"")}</textarea><div class="blbar">${bt("blximp","","Import as hidden bundles","pri",o.imp?"":"disabled")}</div></div>
+ <p class="lab" style="margin-top:12px">Health is a 0-100 score: valid items, a sensible discount, a description and no duplicates. Imported and created bundles can start hidden so you can check them first. Most changes can be undone once with Undo last change. The advisor only counts purchases that were not refunded.</p>`}
+function blAct(a,k){const o=N7.bl,L=bundles(),sh=blView().map(x=>x.b),now=Date.now(),DD=864e5,snap=()=>{o.undo=JSON.stringify(L)},cur=x=>{const f=bFull(x);return x.mode==="pct"?(x.pct||0):f?Math.round((f-bPrice(x))/f*100):0},setP=(x,v)=>{x.pct=limSale(num(v,0,90));x.mode="pct"},ext=(x,d)=>{if(!+d)delete x.until;else x.until=new Date(Math.max(now,x.until?new Date(x.until).getTime():0)+d*DD).toISOString()};
+ const [id,d]=String(k||"").split("|"),b=L.find(z=>z.id===id);
+ if(a==="blcsv"){const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;cp([["Name","Status","Items","Separately","Price","Discount %","Ends"],...blView().map(x=>[x.b.name,blStat(x),x.b.items.map(i=>(byId(i)||{}).name).filter(Boolean).join(" + "),x.full,x.p,x.pct,x.b.until||""])].map(r=>r.map(q).join(",")).join("\n"),"Bundles copied as CSV.");return}
+ if(a==="blcopyunc"){const cv=blCover();cp(I.filter(i=>!i.hidden&&!i.vaultCapeId&&!cv[i.id]).map(i=>i.name).join("\n"),"List copied.");return}
+ if(a==="blcopyjson"){cp(JSON.stringify(blView().map(x=>x.b),null,1),"Bundles copied as JSON.");return}
+ if(a==="blxundo"){if(!o.undo)return;L.splice(0,L.length,...JSON.parse(o.undo));o.undo=null;mk();toast("Last change undone");return}
+ if(a==="blxdel"){if(o.del!==k){o.del=k;return}o.del="";if(CFG.featured===k){toast("This is the featured bundle. Choose another one first.");return}snap();const j=L.findIndex(z=>z.id===k);if(j>=0)L.splice(j,1);mk();toast("Bundle deleted. You can undo this.");return}
+ o.del="";
+ if(a==="blxhide"&&b){snap();b.hidden=!b.hidden;mk();toast(b.hidden?"Bundle hidden":"Bundle shown")}
+ else if(a==="blxdup"&&b){snap();const c=JSON.parse(JSON.stringify(b));c.id="b_"+Date.now().toString(36);c.name=b.name+" (copy)";c.hidden=true;L.splice(L.indexOf(b)+1,0,c);mk();toast("Copy created (hidden)")}
+ else if(a==="blxpct"&&b){snap();setP(b,cur(b)+(+d||0));mk();toast(`Discount is now ${b.pct}%`)}
+ else if(a==="blxext"&&b){snap();ext(b,+d);mk();toast(+d?"Expiry extended":"Expiry removed")}
+ else if(a==="blxdisc"){if(!sh.length)return;snap();sh.forEach(x=>setP(x,o.bpct));mk();toast(`${o.bpct}% set on ${sh.length} bundles`)}
+ else if(a==="blxfix"){const t=bundleAudit().filter(x=>x.full&&(x.p>=x.full||x.pct<5));if(!t.length){toast("No weak discounts found");return}snap();t.forEach(x=>setP(x.b,Math.max(10,cur(x.b))));mk();toast(`${t.length} bundles fixed`)}
+ else if(a==="blxextall"){if(!sh.length)return;snap();sh.forEach(x=>ext(x,+k));mk();toast(+k?"Expiry extended":"Expiry removed")}
+ else if(a==="blxhideexp"){const t=L.filter(x=>x.until&&new Date(x.until)<=now&&!x.hidden);if(!t.length){toast("No expired bundles to hide");return}snap();t.forEach(x=>x.hidden=true);mk();toast(`${t.length} expired bundles hidden`)}
+ else if(a==="blxopen"){o.open=o.open===k?"":k;if(b){const lc=v=>v?new Date(new Date(v).getTime()-new Date(v).getTimezoneOffset()*6e4).toISOString().slice(0,16):"";o.nm=b.name;o.ds=b.desc||"";o.add="";o.fr=lc(b.from);o.un=lc(b.until)}}
+ else if(a==="blxsave"&&b){snap();b.name=(o.nm||"").trim()||b.name;b.desc=(o.ds||"").trim();const ti=v=>{const t=v?new Date(v):null;return t&&!isNaN(t)?t.toISOString():""};if(ti(o.fr))b.from=ti(o.fr);else delete b.from;if(ti(o.un))b.until=ti(o.un);else delete b.until;mk();toast("Bundle saved")}
+ else if(a==="blxrm"&&b){if(b.items.length<=2){toast("A bundle needs at least 2 items");return}snap();b.items=b.items.filter(x=>x!==d);mk();toast("Item removed")}
+ else if(a==="blxadd"&&b){if(!o.add||!byId(o.add)||b.items.includes(o.add)){toast("Choose an item first");return}snap();b.items.push(o.add);o.add="";mk();toast("Item added")}
+ else if(a==="blxfeat"&&b){CFG.featured=b.id;mk();toast("Featured bundle changed")}
+ else if(a==="blxpre"){if(!sh.length)return;snap();sh.forEach(x=>{if(k==="flash"){setP(x,30);delete x.until;ext(x,2)}else{setP(x,40);ext(x,0)}});mk();toast(k==="flash"?`Flash sale started on ${sh.length} bundles`:`Clearance set on ${sh.length} bundles`)}
+ else if(a==="blxround"){if(!sh.length)return;snap();const st=Math.max(1,+o.rnd||50);sh.forEach(x=>{const f=bFull(x);let r=Math.round(bPrice(x)/st)*st;if(f&&r>=f)r=Math.floor((f-1)/st)*st;x.mode="price";x.price=Math.max(1,r)});mk();toast(`Prices rounded to ${st} on ${sh.length} bundles (fixed price)`)}
+ else if(a==="blxdesc"){const t=sh.filter(x=>!String(x.desc||"").trim());if(!t.length){toast("No empty descriptions");return}snap();t.forEach(x=>{const nm=x.items.map(byId).filter(Boolean).map(i=>i.name),last=nm.pop(),f=bFull(x),sv=Math.max(0,f-bPrice(x));x.desc=(nm.length?nm.join(", ")+" and "+last:last||"")+(sv?`. Save ${n(sv)} coins.`:".")});mk();toast(`${t.length} descriptions filled`)}
+ else if(a==="blxbg"){if(!sh.length)return;snap();const ord=Object.keys(RN);sh.forEach(x=>{const m=Math.max(-1,...x.items.map(byId).filter(Boolean).map(i=>ord.indexOf(i.rar)));if(m>=0)x.bg=ord[m]});mk();toast("Colours matched to the rarest item")}
+ else if(a==="blximp"){let arr;try{arr=JSON.parse(o.imp)}catch(e){toast("That is not valid JSON");return}arr=Array.isArray(arr)?arr:[arr];const ok=arr.filter(x=>x&&typeof x.name==="string"&&Array.isArray(x.items)&&x.items.filter(byId).length>=2);if(!ok.length){toast("No valid bundles found");return}snap();ok.forEach((x,j)=>L.push({id:"b_"+Date.now().toString(36)+"i"+j,name:x.name,desc:String(x.desc||""),items:x.items.filter(byId),mode:x.mode==="price"?"price":"pct",pct:limSale(num(x.pct,0,90)),price:Math.max(0,+x.price||0),bg:RN[x.bg]?x.bg:"epic",hidden:true,...(x.until?{until:x.until}:{})}));o.imp="";mk();toast(`${ok.length} bundles imported (hidden)`)}
+ else if(a==="blxstart"){if(!sh.length)return;snap();sh.forEach(x=>{if(+k)x.from=new Date(now+(+k)*DD).toISOString();else delete x.from});mk();toast(+k?`Start set on ${sh.length} bundles`:"Start date removed")}
+ else if(a==="blxmerge"){const A1=L.find(z=>z.id===o.mA),B1=L.find(z=>z.id===o.mB);if(!A1||!B1||A1===B1){toast("Choose two different bundles");return}const its=[...new Set([...A1.items,...B1.items])].filter(byId);if(its.length<2){toast("Not enough valid items");return}snap();const ord=Object.keys(RN),mx=Math.max(ord.indexOf(A1.bg),ord.indexOf(B1.bg),0);L.push({id:"b_"+Date.now().toString(36)+"m",name:A1.name+" + "+B1.name,desc:"",items:its,mode:"pct",pct:limSale(num(Math.max(cur(A1),cur(B1)),0,90)),price:0,bg:ord[mx]||"epic",hidden:true});if(o.mdel)[A1,B1].forEach(x=>{if(CFG.featured!==x.id){const j=L.indexOf(x);if(j>=0)L.splice(j,1)}});mk();toast("Bundles merged (hidden)"+(o.mdel?", originals deleted":""))}
+ else if(a==="blxgen"){const P=blPlan().out;if(!P.length)return;snap();const ord=Object.keys(RN);P.forEach((p,j)=>{const bg=ord[Math.max(...p.map(i=>ord.indexOf(i.rar)))]||"epic";L.push({id:"b_"+Date.now().toString(36)+j,name:`${RN[bg]} Mix #${L.length+1}`,desc:"",items:p.map(i=>i.id),mode:"pct",pct:limSale(num(o.bpct,0,90)),price:0,bg,hidden:!!o.bhide})});mk();toast(`${P.length} bundles created`+(o.bhide?" (hidden)":""))}}
 function blMake(k){const [a,b]=k.split("|").map(byId);if(!a||!b)return;const ord=Object.keys(RN),bg=ord[Math.max(ord.indexOf(a.rar),ord.indexOf(b.rar))]||"legendary",L=bundles(),id="b_"+Date.now().toString(36);
  L.push({id,name:a.name+" + "+b.name,desc:"",items:[a.id,b.id],mode:"pct",pct:num(N7.bl.pct,0,90),price:0,bg,hidden:true});mk();toast(`Bundle “${a.name} + ${b.name}” created (hidden)`)}
 
@@ -5177,13 +5277,13 @@ add("ihist","Item history",1,histBody);add("scenes","Scenes",2,sceneBody);add("o
 
 const M=document.querySelector("main");
 M.addEventListener("click",e=>{const b=e.target.closest("[data-n7]");if(!b||tab!=="admin")return;const a=b.dataset.n7,k=b.dataset.k;
- if(/^(ihrev|scsave|scapply|scundo|scupd|scdel|blmake|plset|plclr|plone|clgo|owgive)$/.test(a)&&blocked())return;
+ if(/^(ihrev|scsave|scapply|scundo|scupd|scdel|blmake|blx\w+|plset|plclr|plone|clgo|owgive)$/.test(a)&&blocked())return;
  if(a==="owcopy"){const it=byId(N7.ow.sel);cp(PL.filter(p=>it&&p.owned.includes(it.id)).map(p=>p.username).join("\n"),"Names copied.");return}
  if(a==="owsel"){N7.ow.sel=k;N7.ow.give="";N7.ow.confirm=0}
  else if(a==="owgive"){if(!N7.ow.confirm){N7.ow.confirm=1;admin();return}owGive();return}
  else if(a==="ihrev")ihRev(k);
  else if(a.startsWith("sc"))scAct(a,k);
- else if(a==="blmake")blMake(k);
+ else if(a==="blmake")blMake(k);else if(a.startsWith("bl"))blAct(a,k);
  else if(a.startsWith("pl"))planAct(a,k);
  else if(a==="clgo")cloneGo();
  else return;
@@ -5197,6 +5297,26 @@ M.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.n7f;if(!
  if(t.tagName==="SELECT"||t.type==="checkbox"){admin();return}if(md)pend=true;else admin()});
 })();
 </script>
+<style id="bl-ui">
+.blpanel{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0 16px}
+.blpanel h4{margin:0 0 12px;font-size:.95rem;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.blpanel h4 small{color:var(--muted);font-weight:400;font-size:.8rem}
+.blform{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.blform label{display:flex;flex-direction:column;gap:5px;font-size:.8rem;color:var(--muted);min-width:0}
+.blform input:not([type=checkbox]),.blform select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--text)}
+.blform .blck{flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:.9rem}
+.blbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.blpanel .blform+.blbar{margin-top:14px}
+.blbar button,.blact button{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:.85rem;font-weight:600;line-height:1.25;text-align:center}
+.blbar button:hover:not(:disabled),.blact button:hover{border-color:var(--acc)}.blbar button:disabled{opacity:.35;cursor:default}
+.blbar .pri{background:color-mix(in srgb,var(--acc) 24%,var(--bg));border-color:var(--acc)}
+.blc{gap:10px}.blh{display:flex;align-items:center;justify-content:space-between;gap:10px}.blh h3{display:flex;align-items:center;gap:8px;min-width:0}.blh h3 span:last-child{overflow:hidden;text-overflow:ellipsis}
+.blprice{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.blprice b{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}.blprice s{color:var(--muted)}
+.blc .blmeta{font-size:.82rem;color:var(--muted);margin:0}
+.blact{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:2px}.blact button{padding:9px 4px;font-size:.8rem}.blact .dng{color:#ff8a8a}
+.blsub{font-size:.72rem;color:var(--muted);margin:14px 0 -4px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.bledit{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+.blx{color:#ff8a8a;font-weight:700;padding:0 2px;margin-left:2px}
+.blta{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit;font-size:.85rem;resize:vertical}
+@media (max-width:520px){.blform{grid-template-columns:1fr 1fr}.blform .bls,.blform .blck{grid-column:1/-1}.blbar{grid-template-columns:1fr 1fr}.blbar button:only-child{grid-column:1/-1}.blpanel{padding:14px}}
+</style>
 <script id="boot-done">addEventListener("DOMContentLoaded",function(){try{draw()}catch(e){console.error(e)}var c=document.documentElement.classList;c.remove("booting");setTimeout(function(){c.remove("quiet")},4500)})</script>
 </body>
 </html>
