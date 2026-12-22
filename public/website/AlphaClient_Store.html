@@ -1981,7 +1981,7 @@ function cardHtml(b){const E=pool(b),p=+b.price||0,st=BXC===b.id?"Confirm: "+n(p
  return `<div class="bcard" style="background:var(--${b.bg||"epic"})"><h3>${esc(b.name)}</h3>${b.desc?`<p>${esc(b.desc)}</p>`:""}
  <div class="bits">${pool(b).slice(0,6).map(i=>`<span title="${esc(i.name)}">${i.img?`<img src="${i.img}" alt="">`:esc(i.name)}</span>`).join("")}${pool(b).length>6?`<span>+${pool(b).length-6}</span>`:""}</div>
  <span class="pnote" style="color:#fff;margin:0">Odds: ${oddsTxt(b)||"–"}</span><span class="pnote" style="color:#fff;margin:0">Duplicate prize: ${Math.round(dupPct(b))}% of the price back</span>
- <div class="buyrow"><button class="btn" data-bx="${b.id}" ${!E.length||S.bal<p?"disabled":""}>${st}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}</span>${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}
+ <div class="buyrow"><button type="button" class="btn" data-bx="${b.id}" ${!E.length||S.bal<p?"disabled":""}>${st}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}</span>${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}
 const _d=draw;draw=function(){_d.apply(this,arguments);if(tab!=="shop"||$("q").value.trim()||(xMaintOn()&&!S.admin))return;
  const L=BL().filter(bxVis),a=$("main").querySelector('[data-sec="daily"]');if(!L.length||!a)return;
  a.insertAdjacentHTML("beforebegin",`<div><div class="sec"><h2>Mystery boxes</h2></div><div class="bgrid">${L.map(cardHtml).join("")}</div></div>`)};
@@ -2011,17 +2011,18 @@ function reveal(b,it,back){try{ntfPush(S.user,"win","Mystery box opened",`${b.na
  t1=setTimeout(()=>{if(fin)return;box.querySelector(".bxgift").remove();win.hidden=false;
   const off=WIN*W+W/2-win.clientWidth/2+(Math.random()-.5)*W*.6;requestAnimationFrame(()=>requestAnimationFrame(()=>{tr.style.transform=`translateX(${-off}px)`}));
   t2=setTimeout(done,5000)},1000)}
+function redrawBoxView(){const y=window.scrollY||window.pageYOffset||0;draw();requestAnimationFrame(()=>window.scrollTo({top:y,left:0,behavior:"instant"}))}
 async function openBox(id){
  const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))return;
  if(typeof ZPREV!=="undefined"&&ZPREV){toast("Preview only. Exit preview to do this.");return}
- if(BXC!==id){BXC=id;draw();return}BXC=null;
- const p=+b.price||0;if(S.bal<p||!pool(b).length){draw();return}
+ if(BXC!==id){BXC=id;redrawBoxView();return}BXC=null;
+ const p=+b.price||0;if(S.bal<p||!pool(b).length){redrawBoxView();return}
  const oldBalance=S.bal,oldOwned=new Set(S.owned);
  let it=null,back=0;
  try{
   if(T){
    const r=await call("open_box",{id:b.id});
-   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();return}
+   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");redrawBoxView();return}
    if(r.balance!=null)S.bal=r.balance;
    if(r.owned)S.owned=new Set(r.owned);
    it=byId(r.item);back=+r.refund||0;BKL=0;
@@ -2034,14 +2035,14 @@ async function openBox(id){
  }catch(e){
   if(!T){S.bal=oldBalance;S.owned=oldOwned}
   const detail=String(e&&e.message||e||"").trim();
-  toast(detail?"Could not open mystery box: "+detail:"Could not open mystery box. Please try again.");draw();return;
+  toast(detail?"Could not open mystery box: "+detail:"Could not open mystery box. Please try again.");redrawBoxView();return;
  }
  if(T){try{await refreshAlphaLevel()}catch(e){console.warn("Alpha Level refresh failed after successful box opening:",e)}}
  if(it){
   PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+it.name+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});
   try{reveal(b,it,back)}catch(e){console.error("Mystery box reward display failed after successful opening:",e);toast("Mystery box opened successfully, but the reward animation could not be displayed.")}
  }
- draw()
+ redrawBoxView()
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-bx]");if(b&&!b.disabled&&tab!=="admin")openBox(b.dataset.bx);else if(!b&&BXC){BXC=null;draw()}});
 
@@ -4474,20 +4475,20 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
  window.xXE=()=>XE;
  function pickX(b){const V=valid(b);let r=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*tw(b);for(const p of V){if((r-=+p.w)<0)return p}return V[V.length-1]}
  function xCard(b){const p=+b.price||0,V=valid(b),T0=tw(b),ul=lim(b)?lim(b)-used(b):1e9,ok=V.length&&S.bal>=p&&ul>0;
-  return `<div class="bcard" style="background:var(--${b.bg||"legendary"})"><h3>${esc(b.name)}</h3>${b.desc?`<p>${esc(b.desc)}</p>`:""}<div class="bits">${V.slice(0,6).map(q=>`<span title="${esc(ptxt(q))}">${esc(ptxt(q))}<br>${Math.round(q.w/T0*100)}%</span>`).join("")}${V.length>6?`<span>+${V.length-6}</span>`:""}</div>${b.dup!=null&&+b.dup!==50||V.some(q=>q.k==="item")?`<span class="pnote" style="color:#fff;margin:0">Duplicate item: ${b.dup==null?50:+b.dup}% of the price back</span>`:""}<div class="buyrow"><button class="btn" data-xb="${b.id}" ${ok?"":"disabled"}>${XC===b.id?"Confirm: "+n(p)+" coins":"Open box"}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}</span>${lim(b)?`<span class="until" style="color:#fff">${Math.max(0,ul)} left today</span>`:""}${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}
+  return `<div class="bcard" style="background:var(--${b.bg||"legendary"})"><h3>${esc(b.name)}</h3>${b.desc?`<p>${esc(b.desc)}</p>`:""}<div class="bits">${V.slice(0,6).map(q=>`<span title="${esc(ptxt(q))}">${esc(ptxt(q))}<br>${Math.round(q.w/T0*100)}%</span>`).join("")}${V.length>6?`<span>+${V.length-6}</span>`:""}</div>${b.dup!=null&&+b.dup!==50||V.some(q=>q.k==="item")?`<span class="pnote" style="color:#fff;margin:0">Duplicate item: ${b.dup==null?50:+b.dup}% of the price back</span>`:""}<div class="buyrow"><button type="button" class="btn" data-xb="${b.id}" ${ok?"":"disabled"}>${XC===b.id?"Confirm: "+n(p)+" coins":"Open box"}</button><span class="price" style="color:#fff"><i class="c"></i>${n(p)}</span>${lim(b)?`<span class="until" style="color:#fff">${Math.max(0,ul)} left today</span>`:""}${b.until?`<span class="until" style="color:#fff">${left(b.until)} left</span>`:""}</div></div>`}
  function show(b,pr,back){const d=document.createElement("div");d.className="modal show";const it=pr.k==="item"?byId(pr.v):null;
   d.innerHTML=`<div class="cbox" style="text-align:center"><span class="pill" style="align-self:center;background:#fff2">${esc(b.name)}</span><div style="font-size:4rem;line-height:1.3">${pr.k==="coins"?"🪙":"🎁"}</div><h3 style="margin:0;font-size:1.6rem">${esc(ptxt(pr))}</h3><p class="pnote" style="margin:6px 0 14px">${pr.k==="coins"?"Added to your balance":back?"You already own this, so "+n(back)+" coins came back":(it?RN[it.rar]+" · Equip it in game":"")}</p><button class="btn" id="xbok">Nice!</button></div>`;document.body.appendChild(d);d.querySelector("#xbok").onclick=()=>d.remove()}
  async function openX(id){
  const b=XB().find(x=>x.id===id);if(!b||!xvis(b))return;
  if(prev()){toast("Preview only. Exit preview to do this.");return}
- if(XC!==id){XC=id;draw();return}XC=null;
- const p=+b.price||0;if(S.bal<p||(lim(b)&&used(b)>=lim(b))){draw();return}
+ if(XC!==id){XC=id;redrawBoxView();return}XC=null;
+ const p=+b.price||0;if(S.bal<p||(lim(b)&&used(b)>=lim(b))){redrawBoxView();return}
  const oldBalance=S.bal,oldOwned=new Set(S.owned);
  let pr=null,back=0;
  try{
   if(T){
    const r=await call("open_xbox",{id:b.id});
-   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();return}
+   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");redrawBoxView();return}
    if(r.balance!=null)S.bal=r.balance;
    if(r.owned)S.owned=new Set(r.owned);
    pr=r.prize||{k:"coins",v:0};back=+r.refund||0;
@@ -4500,13 +4501,13 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
  }catch(e){
   if(!T){S.bal=oldBalance;S.owned=oldOwned}
   const detail=String(e&&e.message||e||"").trim();
-  toast(detail?"Could not open special box: "+detail:"Could not open special box. Please try again.");draw();return;
+  toast(detail?"Could not open special box: "+detail:"Could not open special box. Please try again.");redrawBoxView();return;
  }
  const o=ox();o[b.id]={d:new Date().toDateString(),c:used(b)+1};
  try{pSave("alphaclient_xbl",o)}catch(e){console.warn("Special box local limit cache could not be saved:",e)}
  PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+ptxt(pr)+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});
  try{show(b,pr,back)}catch(e){console.error("Special box reward display failed after successful opening:",e);toast("Special box opened successfully, but the reward display could not be shown.")}
- draw()
+ redrawBoxView()
 }
  addTab("xboxes","Special boxes",2,()=>{if(XE){const b=XE,IT=I.filter(i=>i.cat!=="ranks"),T0=tw(b),ev=T0?Math.round(valid(b).filter(p=>p.k==="coins").reduce((a,p)=>a+p.v*p.w,0)/T0):0;
   return `<div class="sec"><h2>${b._new?"New special box":"Edit special box"}</h2></div><div class="form" id="xf"><label style="grid-column:1/3">Name<input data-xe="name" value="${esc(b.name)}" placeholder="E.g. Lucky Coin Box"></label><label style="grid-column:3/-1">Background<select data-xe="bg">${opt(RARS,b.bg||"legendary",k=>RN[k]+" gradient")}</select></label>
