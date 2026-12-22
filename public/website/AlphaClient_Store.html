@@ -2011,7 +2011,7 @@ function reveal(b,it,back){try{ntfPush(S.user,"win","Mystery box opened",`${b.na
  t1=setTimeout(()=>{if(fin)return;box.querySelector(".bxgift").remove();win.hidden=false;
   const off=WIN*W+W/2-win.clientWidth/2+(Math.random()-.5)*W*.6;requestAnimationFrame(()=>requestAnimationFrame(()=>{tr.style.transform=`translateX(${-off}px)`}));
   t2=setTimeout(done,5000)},1000)}
-function redrawBoxView(){const y=window.scrollY||window.pageYOffset||0;draw();requestAnimationFrame(()=>window.scrollTo({top:y,left:0,behavior:"instant"}))}
+function redrawBoxView(){const main=$("main"),y=main?main.scrollTop:0;draw();if(main){main.scrollTop=y;requestAnimationFrame(()=>{main.scrollTop=y;requestAnimationFrame(()=>{main.scrollTop=y})})}}
 async function openBox(id){
  const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))return;
  if(typeof ZPREV!=="undefined"&&ZPREV){toast("Preview only. Exit preview to do this.");return}
