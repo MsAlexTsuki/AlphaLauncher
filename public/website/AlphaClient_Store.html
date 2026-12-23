@@ -2013,6 +2013,7 @@ function reveal(b,it,back){try{ntfPush(S.user,"win","Mystery box opened",`${b.na
   const off=WIN*W+W/2-win.clientWidth/2+(Math.random()-.5)*W*.6;requestAnimationFrame(()=>requestAnimationFrame(()=>{tr.style.transform=`translateX(${-off}px)`}));
   t2=setTimeout(done,5000)},1000)}
 function redrawBoxView(){const main=$("main"),y=main?main.scrollTop:0;draw();if(main){main.scrollTop=y;requestAnimationFrame(()=>{main.scrollTop=y;requestAnimationFrame(()=>{main.scrollTop=y})})}}
+window.redrawBoxView=redrawBoxView;
 async function openBox(id){
  const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))return;
  if(typeof ZPREV!=="undefined"&&ZPREV){toast("Preview only. Exit preview to do this.");return}
@@ -4482,14 +4483,14 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
  async function openX(id){
  const b=XB().find(x=>x.id===id);if(!b||!xvis(b))return;
  if(prev()){toast("Preview only. Exit preview to do this.");return}
- if(XC!==id){XC=id;redrawBoxView();return}XC=null;
- const p=+b.price||0;if(S.bal<p||(lim(b)&&used(b)>=lim(b))){redrawBoxView();return}
+ if(XC!==id){XC=id;window.redrawBoxView();return}XC=null;
+ const p=+b.price||0;if(S.bal<p||(lim(b)&&used(b)>=lim(b))){window.redrawBoxView();return}
  const oldBalance=S.bal,oldOwned=new Set(S.owned);
  let pr=null,back=0;
  try{
   if(T){
    const r=await call("open_xbox",{id:b.id});
-   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");redrawBoxView();return}
+   if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");window.redrawBoxView();return}
    if(r.balance!=null)S.bal=r.balance;
    if(r.owned)S.owned=new Set(r.owned);
    pr=r.prize||{k:"coins",v:0};back=+r.refund||0;
@@ -4502,13 +4503,13 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
  }catch(e){
   if(!T){S.bal=oldBalance;S.owned=oldOwned}
   const detail=String(e&&e.message||e||"").trim();
-  toast(detail?"Could not open special box: "+detail:"Could not open special box. Please try again.");redrawBoxView();return;
+  toast(detail?"Could not open special box: "+detail:"Could not open special box. Please try again.");window.redrawBoxView();return;
  }
  const o=ox();o[b.id]={d:new Date().toDateString(),c:used(b)+1};
  try{pSave("alphaclient_xbl",o)}catch(e){console.warn("Special box local limit cache could not be saved:",e)}
  PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+ptxt(pr)+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});
  try{show(b,pr,back)}catch(e){console.error("Special box reward display failed after successful opening:",e);toast("Special box opened successfully, but the reward display could not be shown.")}
- redrawBoxView()
+ window.redrawBoxView()
 }
  addTab("xboxes","Special boxes",2,()=>{if(XE){const b=XE,IT=I.filter(i=>i.cat!=="ranks"),T0=tw(b),ev=T0?Math.round(valid(b).filter(p=>p.k==="coins").reduce((a,p)=>a+p.v*p.w,0)/T0):0;
   return `<div class="sec"><h2>${b._new?"New special box":"Edit special box"}</h2></div><div class="form" id="xf"><label style="grid-column:1/3">Name<input data-xe="name" value="${esc(b.name)}" placeholder="E.g. Lucky Coin Box"></label><label style="grid-column:3/-1">Background<select data-xe="bg">${opt(RARS,b.bg||"legendary",k=>RN[k]+" gradient")}</select></label>
