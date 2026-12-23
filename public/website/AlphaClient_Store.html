@@ -4256,7 +4256,7 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
   if(q.mode==="one"&&!PL.some(p=>p.id===q.who)){toast("That player is not in the player list");return false}
   const mark=()=>(BK.ledger[0]||{}).id||(BK.ledger[0]||{}).at||"",before=mark();
   Object.assign(BKF,{mode:q.mode==="one"?"one":"split",pool:q.mode==="buyers"?"buyers":"all",amt:q.amt,who:q.who,why:q.name});await bankPay();return mark()!==before||/approval/i.test($("toast").textContent)}
- $("main").addEventListener("click",e=>{const f=e.target.closest("[data-nxf]");if(f&&f.dataset.nxf.startsWith("bkt|"))cur=f.dataset.nxf.slice(4)},true);
+ $("main").addEventListener("click",async e=>{const f=e.target.closest("[data-nxf]");if(f&&f.dataset.nxf.startsWith("bkt|"))cur=f.dataset.nxf.slice(4)},true);
  $("main").addEventListener("input",e=>{const k=e.target.dataset.xd;if(k)D[k]=e.target.value});
  $("main").addEventListener("change",e=>{if(e.target.dataset.xd==="pm"){D.pm=e.target.value;admin()}});
  $("main").addEventListener("click",async e=>{const b=e.target.closest("[data-xa]");if(!b||tab!=="admin"||aTab!=="bank"||!S.founder||busy)return;const a=b.dataset.xa,k=+b.dataset.k;
@@ -4319,13 +4319,13 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
   ${tierView(w)}${saveView(w)}${depView(w)}${sendView()}<div class="panel"><b>Donate to a pot</b>${X.pots.map(q=>`<div class="lr"><span style="color:var(--text)">${esc(q.name)}</span><span>${n(q.have)} / ${n(q.goal)}</span></div><div style="height:6px;border-radius:3px;background:var(--acc);width:${Math.min(100,q.have/q.goal*100)}%"></div>`).join("")}
   <div class="checks" style="margin-top:10px"><select class="kb" data-wv="p">${X.pots.map((q,i)=>`<option value="${i}" ${W.p===String(i)?"selected":""}>${esc(q.name)}</option>`).join("")}</select></div>${field("d",[["don","Donate"]])}</div>
   <div class="panel" style="margin-top:12px"><b>History</b>${hist(S.user,10)}<button class="kb" data-stmt="1" style="margin-top:8px">Download statement</button></div>`}
- const _draw=draw;draw=function(){_draw.apply(this,arguments);const pg=tab==="profile"&&!T&&$("main").querySelector(".pg");if(!pg)return;
+ const _draw=draw;draw=function(){_draw.apply(this,arguments);const pg=tab==="profile"&&$("main").querySelector(".pg");if(!pg)return;
   const bar=`<div class="atabs">${[["","Profile"],["w","Wallet"]].map(([k,l])=>`<button type="button" data-wt="${k}" class="${pt===k?"on":""}">${l}</button>`).join("")}</div>`;
   if(pt)pg.innerHTML=`<div class="sec"><h2>Profile</h2></div>${bar}${wallet()}`;else pg.querySelector(".sec").insertAdjacentHTML("afterend",bar)};
  ["input","change"].forEach(ev=>$("main").addEventListener(ev,e=>{const k=e.target.dataset.wv;if(k)W[k]=e.target.value}));
- $("main").addEventListener("click",e=>{const t=e.target.closest("[data-wt]");if(t&&tab==="profile"){pt=t.dataset.wt;return draw()}
-  const b=e.target.closest("[data-w]");if(!b||tab!=="profile"||T)return;accrue();const a=b.dataset.w,w=me(),v=Math.floor(+W[a==="dep"||a==="wd"?"s":a==="don"?"d":"l"]||0);
-  if(w.frozen)return toast("Your wallet is frozen");if(v<1)return toast("Enter an amount");if(a==="dep"&&tier(w).smax&&w.sav+v>tier(w).smax)return toast("Savings are limited to "+n(tier(w).smax));if(a==="don"&&!X.pots[+W.p])return toast("Choose a pot");let err="";
+ $("main").addEventListener("click",async e=>{const t=e.target.closest("[data-wt]");if(t&&tab==="profile"){pt=t.dataset.wt;if(pt==="w"&&T){try{const r=await call("store_wallet_command",{command:"get_state",args:{}});if(!r||!r.wallet)throw new Error("Wallet state unavailable");S.user=r.username||S.user;S.bal=Number(r.balance)||0;X.wallets[S.user]=r.wallet;X.hist=(r.history||[]).map(h=>({u:S.user,t:h.description||h.type,at:Date.parse(h.at)||Date.now()}));}catch(x){toast(x.message||"Could not load Wallet data");}}return draw()}
+  const b=e.target.closest("[data-w]");if(!b||tab!=="profile")return;const a=b.dataset.w,w=me(),v=Math.floor(+W[a==="dep"||a==="wd"?"s":a==="don"?"d":"l"]||0);
+  if(w.frozen)return toast("Your wallet is frozen");if(v<1)return toast("Enter an amount");if(T){if(a!=="dep"&&a!=="wd"){toast("This Wallet feature is not connected to the server yet.");return}try{const r=await call("store_wallet_command",{command:a==="dep"?"deposit":"withdraw",args:{amount:v}});if(!r||r.ok===false)throw new Error(r&&r.message||"Wallet transaction failed");S.bal=Number(r.balance)||0;X.wallets[S.user]=r.wallet||{};W.s="";draw();toast("Done");}catch(x){toast(x.message||"Wallet transaction failed")}return}if(a==="dep"&&tier(w).smax&&w.sav+v>tier(w).smax)return toast("Savings are limited to "+n(tier(w).smax));if(a==="don"&&!X.pots[+W.p])return toast("Choose a pot");let err="";
   if(a==="dep"){if(v>free())err="Not enough free coins";else{S.bal-=v;w.sav+=v;w.since=Date.now()}}
   else if(a==="wd"){if(v>w.sav)err="Not enough savings";else{w.sav-=v;S.bal+=v}}
   else if(a==="borrow"){if(w.loan)err="Repay your loan first";else if(v>maxLoan(w))err="Your largest loan is "+n(maxLoan(w));else if(v>bankInfo().balance)err="Loans are not available right now";else{X.res-=v;S.bal+=v;w.loan=v+Math.ceil(v*tier(w).fee/100)}}
