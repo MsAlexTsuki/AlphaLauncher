@@ -601,7 +601,7 @@ $("main").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!
 const KF={ra:["Right arm",-180,90],raz:["Right arm sideways",-90,90],la:["Left arm",-180,90],laz:["Left arm sideways",-90,90],rl:["Right leg",-60,60],ll:["Left leg",-60,60],h:["Head nod",-45,45],s:["Spin",-360,360],y:["Jump",0,6]};
 const P0={ra:0,raz:0,la:0,laz:0,rl:0,ll:0,h:0,s:0,y:0},K=o=>({...P0,...o});
 const PRESETS={
- Wave:{dur:2.4,keys:[K(),K({raz:125}),K({raz:148}),K({raz:105}),K({raz:148}),K({raz:105}),K({raz:148}),K({raz:110}),K({raz:60}),K()]},
+ Wave:{dur:2.65,direct:true,times:[0,.35,.6,.85,1.1,1.35,1.6,1.85,2.1,2.4],keys:[K(),K({raz:-125}),K({raz:-148}),K({raz:-105}),K({raz:-148}),K({raz:-105}),K({raz:-148}),K({raz:-110}),K({raz:-60}),K()]},
  Cheer:{dur:.9,keys:[K({ra:-170,la:-170}),K({ra:-175,la:-175,raz:-10,laz:10,y:2.5,h:-15}),K({ra:-170,la:-170})]},
  Dance:{dur:1.2,keys:[K({ra:-90,rl:15,ll:-15,s:-15}),K({la:-90,rl:-15,ll:15,s:15,y:1}),K({ra:-90,rl:15,ll:-15,s:-15})]},
  Bow:{dur:2,keys:[K(),K({h:40,ra:25,la:25}),K({h:40,ra:25,la:25}),K()]},
@@ -613,9 +613,13 @@ function pose(p,k){const s=p.skin;s.rightArm.rotation.x=rad(k.ra);s.rightArm.rot
 /* Smooth curve through the keyframes (Catmull-Rom), so the motion does not stop at every key */
 function curve(K_,u){const N=K_.length,i=Math.min(Math.floor(u),N-2),t=u-i,closed=Object.keys(P0).every(q=>K_[0][q]===K_[N-1][q]),at=j=>closed?K_[(j+N-1)%(N-1)]:K_[Math.max(0,Math.min(N-1,j))],o={};
  for(const q in P0){const a=at(i-1)[q],b=K_[i][q],c=K_[i+1][q],e=at(i+2)[q];o[q]=.5*(2*b+(c-a)*t+(2*a-5*b+4*c-e)*t*t+(3*b-a-3*c+e)*t*t*t)}return o}
+/* Blockbench-timed Catmull-style interpolation for imported emote keyframes */
+function curveTimed(K_,times,time){const N=K_.length;if(time<=times[0])return K_[0];if(time>=times[N-1])return K_[N-1];let i=0;while(i<N-2&&time>times[i+1])i++;const t0=times[i],t1=times[i+1],dt=t1-t0,u=(time-t0)/dt,u2=u*u,u3=u2*u,o={};
+ const slope=(j,q)=>j===0?(K_[1][q]-K_[0][q])/(times[1]-times[0]):j===N-1?(K_[j][q]-K_[j-1][q])/(times[j]-times[j-1]):(K_[j+1][q]-K_[j-1][q])/(times[j+1]-times[j-1]);
+ for(const q in P0){const a=K_[i][q],b=K_[i+1][q],m0=slope(i,q),m1=slope(i+1,q);o[q]=(2*u3-3*u2+1)*a+(u3-2*u2+u)*dt*m0+(-2*u3+3*u2)*b+(u3-u2)*dt*m1}return o}
 const mixK=(a,b,t)=>{const o={};for(const q in P0)o[q]=a[q]+(b[q]-a[q])*ease(t);return o};
 /* One performance: ease in, do the move, ease back to standing, short pause */
-function emoteAt(d,time){const N=d.keys.length,IN=.45,PAUSE=.6,reps=Math.max(1,Math.round(2.8/d.dur)),body=reps*d.dur,t=time%(IN+body+IN+PAUSE),first=d.keys[0],last=d.keys[N-1],rest=k=>({...P0,s:Math.round(k.s/360)*360});
+function emoteAt(d,time){if(d.direct&&Array.isArray(d.times)&&d.times.length===d.keys.length)return curveTimed(d.keys,d.times,((time%d.dur)+d.dur)%d.dur);const N=d.keys.length,IN=.45,PAUSE=.6,reps=Math.max(1,Math.round(2.8/d.dur)),body=reps*d.dur,t=time%(IN+body+IN+PAUSE),first=d.keys[0],last=d.keys[N-1],rest=k=>({...P0,s:Math.round(k.s/360)*360});
  if(t<IN)return mixK(rest(first),first,t/IN);
  if(t<IN+body){const x=(t-IN)%d.dur/d.dur;return curve(d.keys,x*(N-1))}
  if(t<IN+body+IN)return mixK(last,rest(last),(t-IN-body)/IN);return P0}
