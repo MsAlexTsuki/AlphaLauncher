@@ -4256,7 +4256,7 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
   if(q.mode==="one"&&!PL.some(p=>p.id===q.who)){toast("That player is not in the player list");return false}
   const mark=()=>(BK.ledger[0]||{}).id||(BK.ledger[0]||{}).at||"",before=mark();
   Object.assign(BKF,{mode:q.mode==="one"?"one":"split",pool:q.mode==="buyers"?"buyers":"all",amt:q.amt,who:q.who,why:q.name});await bankPay();return mark()!==before||/approval/i.test($("toast").textContent)}
- $("main").addEventListener("click",async e=>{const f=e.target.closest("[data-nxf]");if(f&&f.dataset.nxf.startsWith("bkt|"))cur=f.dataset.nxf.slice(4)},true);
+ $("main").addEventListener("click",async e=>{const f=e.target.closest("[data-nxf]");if(f&&f.dataset.nxf.startsWith("bkt|")){cur=f.dataset.nxf.slice(4);if(T){try{const saved=await call("store_wallet_command",{command:"get_bank_config",args:{}});if(saved&&Array.isArray(saved.ranks)&&saved.ranks.length){X.ranks=saved.ranks.map(r=>({...r}));RD2=null;}}catch(err){toast(err.message||"Bank configuration could not be loaded")}}}},true);
  $("main").addEventListener("input",e=>{const k=e.target.dataset.xd;if(k)D[k]=e.target.value});
  $("main").addEventListener("change",e=>{if(e.target.dataset.xd==="pm"){D.pm=e.target.value;admin()}});
  $("main").addEventListener("click",async e=>{const b=e.target.closest("[data-xa]");if(!b||tab!=="admin"||aTab!=="bank"||!S.founder||busy)return;const a=b.dataset.xa,k=+b.dataset.k;
@@ -4288,7 +4288,7 @@ $("main").addEventListener("change",e=>{const t=e.target;if(!inP())return;
    else if(a==="kclr"){const L=Object.entries(X.wallets).filter(([u,w])=>w.rank);L.forEach(([u,w])=>{w.rank="";delete w.next;hlog(u,"Bank rank set to automatic by "+S.user)});rankWatch();toast(L.length+" player"+(L.length===1?"":"s")+" back to automatic")}
    else if(a==="ksave"){const L=copy(),C=rkClean(L),ck=rkCheck(C);if(ck.errs.length){toast(ck.errs[0]);return}
     const ren=rkRen(L),im=rkImpact(C,ren);if(im.move&&!rkSure){rkSure=true;admin();return}
-    rkSure=false;C.sort(byFrom);const dl=rkDiff(X.ranks,C,ren);if(dl.length)X.rkAudit=[{at:Date.now(),u:S.user,l:dl.slice(0,60)},...(X.rkAudit||[])].slice(0,30);X.rkPrev={at:Date.now(),ranks:X.ranks.map(r=>({...r}))};X.ranks=C;RD2=null;
+    rkSure=false;C.sort(byFrom);if(T){try{const saved=await call("store_wallet_command",{command:"save_bank_config",args:{ranks:C}});if(!saved||saved.ok===false)throw new Error(saved&&saved.message||"Bank ranks could not be saved");}catch(err){rkSure=false;toast(err.message||"Bank ranks could not be saved");return}}const dl=rkDiff(X.ranks,C,ren);if(dl.length)X.rkAudit=[{at:Date.now(),u:S.user,l:dl.slice(0,60)},...(X.rkAudit||[])].slice(0,30);X.rkPrev={at:Date.now(),ranks:X.ranks.map(r=>({...r}))};X.ranks=C;RD2=null;
     Object.values(X.wallets).forEach(w=>{if(w.rank&&ren[w.rank])w.rank=ren[w.rank];if(w.rank&&!C.some(r=>r.name===w.rank))w.rank="";if(!w.ap)delete w.next});
     if(X.rkSeen)Object.keys(X.rkSeen).forEach(u=>{if(ren[X.rkSeen[u]])X.rkSeen[u]=ren[X.rkSeen[u]]});
     rankWatch();autopay();toast("Bank ranks saved")}
